@@ -4,6 +4,7 @@ import AppKit
 
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
     @State private var pulse = false
     @State private var showAbout = false
     @State private var tab: PopoverTab
@@ -277,12 +278,13 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
                 .keyboardShortcut("m", modifiers: [])
-                Slider(value: Binding(
-                    get: { model.volume },
-                    set: { model.setVolume($0) }
-                ), in: 0...1)
-                .tint(accent)
-                .accessibilityLabel("Volume")
+                VolumeBar(
+                    value: Binding(
+                        get: { model.volume },
+                        set: { model.setVolume($0) }
+                    ),
+                    accent: accent
+                )
                 Text("\(Int((model.volume * 100).rounded()))%")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.muted)
@@ -292,6 +294,25 @@ struct PopoverView: View {
     }
 
     private var overflowMenu: some View {
+        Group {
+            if releaseScreenshot {
+                overflowLabel
+            } else {
+                overflowItems
+            }
+        }
+    }
+
+    private var overflowLabel: some View {
+        Text("•••")
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(Theme.muted)
+            .frame(width: 28, height: 22)
+            .contentShape(Rectangle())
+            .accessibilityLabel("More")
+    }
+
+    private var overflowItems: some View {
         Menu {
             Button("Open Mini Player (Cmd-Shift-L)") {
                 popOutToMiniPlayer()
@@ -339,16 +360,11 @@ struct PopoverView: View {
             }
             .keyboardShortcut("q", modifiers: .command)
         } label: {
-            Text("•••")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(Theme.muted)
-                .frame(width: 28, height: 22)
-                .contentShape(Rectangle())
+            overflowLabel
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("More")
     }
 
     private var aboutSheet: some View {

@@ -2,12 +2,46 @@ import AppKit
 import LotRadioCore
 import SwiftUI
 
+struct VolumeBar: View {
+    @Binding var value: Double
+    var accent: Color
+    var onEditingChanged: (Bool) -> Void = { _ in }
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
+
+    var body: some View {
+        Group {
+            if releaseScreenshot {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.18))
+                        Capsule()
+                            .fill(accent)
+                            .frame(width: geo.size.width * CGFloat(min(max(value, 0), 1)))
+                    }
+                }
+                .frame(height: 6)
+            } else {
+                Slider(value: $value, in: 0...1, onEditingChanged: onEditingChanged)
+                    .tint(accent)
+            }
+        }
+        .accessibilityLabel("Volume")
+    }
+}
+
 struct ShareRow: View {
     var show: Show?
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
 
     var body: some View {
         HStack(spacing: 12) {
-            ShareWell(message: message, url: LotRadioDefaults.siteURL)
+            if releaseScreenshot {
+                Label("Share", systemImage: "square.and.arrow.up")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                ShareWell(message: message, url: LotRadioDefaults.siteURL)
+            }
             Button("Copy Link") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(LotRadioDefaults.siteURL.absoluteString, forType: .string)
@@ -161,8 +195,17 @@ struct DiscoveryLinksMenu: View {
     var query: String
     var showTitle: String?
     var showPage: URL?
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
 
     var body: some View {
+        if releaseScreenshot {
+            menuLabel
+        } else {
+            menu
+        }
+    }
+
+    private var menu: some View {
         Menu {
             Button("Spotify search") { openSpotify() }
             Button("YouTube search") {
@@ -177,14 +220,19 @@ struct DiscoveryLinksMenu: View {
                 }
             }
         } label: {
-            Image(systemName: "link")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Theme.muted)
+            menuLabel
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("Links")
+    }
+
+    private var menuLabel: some View {
+        Image(systemName: "link")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(Theme.muted)
+            .accessibilityLabel("Links")
     }
 
     private func openSpotify() {

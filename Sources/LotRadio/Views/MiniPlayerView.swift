@@ -134,18 +134,16 @@ struct MiniPlayerView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Share")
 
-                    Slider(
+                    VolumeBar(
                         value: Binding(
                             get: { model.volume },
                             set: { model.setVolume($0) }
                         ),
-                        in: 0...1,
+                        accent: accent,
                         onEditingChanged: { editing in
                             chrome.adjustingVolume = editing
                         }
                     )
-                    .tint(accent)
-                    .accessibilityLabel("Volume")
 
                     Text(model.nowPlaying?.title ?? "The Lot Radio")
                         .font(.system(size: 11, weight: .semibold))
@@ -201,8 +199,7 @@ struct MiniPlayerView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
-            Slider(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), in: 0...1)
-                .tint(accent)
+            VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: accent)
                 .frame(width: 80)
             Button {
                 model.hideMiniPlayer()

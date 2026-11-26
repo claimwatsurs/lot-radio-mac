@@ -185,6 +185,7 @@ enum ReleaseScreenshots {
                 view.frame(width: width).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .environment(\.releaseScreenshot, true)
         let host = NSHostingView(rootView: content)
         host.frame = NSRect(x: 0, y: 0, width: width, height: size?.height ?? 1600)
         host.layoutSubtreeIfNeeded()

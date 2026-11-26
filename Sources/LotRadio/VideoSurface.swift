@@ -3,9 +3,22 @@ import AVFoundation
 import SwiftUI
 
 /// A rounded AVPlayerLayer hosted in SwiftUI. Shares the app's single AVPlayer.
-struct VideoSurface: NSViewRepresentable {
+struct VideoSurface: View {
     let player: AVPlayer
     var gravity: AVLayerVideoGravity = .resizeAspectFill
+
+    var body: some View {
+        if player.currentItem == nil {
+            Color.black
+        } else {
+            PlayerLayer(player: player, gravity: gravity)
+        }
+    }
+}
+
+private struct PlayerLayer: NSViewRepresentable {
+    let player: AVPlayer
+    var gravity: AVLayerVideoGravity
 
     func makeNSView(context: Context) -> PlayerView {
         let view = PlayerView()

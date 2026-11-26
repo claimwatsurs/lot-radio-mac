@@ -28,3 +28,15 @@ enum Theme {
         }
     }
 }
+
+private struct ReleaseScreenshotKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// ImageRenderer cannot draw AppKit menus, sliders, or player layers. Screenshots use SwiftUI stand-ins.
+    var releaseScreenshot: Bool {
+        get { self[ReleaseScreenshotKey.self] }
+        set { self[ReleaseScreenshotKey.self] = newValue }
+    }
+}
