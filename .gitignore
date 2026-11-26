@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+Package.resolved
+dist/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+.DS_Store
+*.app
+*.dSYM
+.env
+*.pem
+*.p12

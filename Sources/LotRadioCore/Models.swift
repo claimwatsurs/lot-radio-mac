@@ -1,0 +1,64 @@
+import Foundation
+
+/// Where a resolved stream URL came from.
+public enum StreamSource: String, Equatable, Sendable {
+    case userOverride
+    case discovered
+    case fallback
+}
+
+public struct StreamResolution: Equatable, Sendable {
+    public var url: URL
+    public var source: StreamSource
+    public var posterURL: URL?
+    public var discoveryError: String?
+
+    public init(url: URL, source: StreamSource, posterURL: URL? = nil, discoveryError: String? = nil) {
+        self.url = url
+        self.source = source
+        self.posterURL = posterURL
+        self.discoveryError = discoveryError
+    }
+}
+
+public struct Show: Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var descriptionHTML: String?
+
+    public init(id: String, title: String, start: Date, end: Date, descriptionHTML: String? = nil) {
+        self.id = id
+        self.title = title
+        self.start = start
+        self.end = end
+        self.descriptionHTML = descriptionHTML
+    }
+
+    public func isOn(at date: Date) -> Bool {
+        date >= start && date < end
+    }
+
+    public var timeRangeLabel: String {
+        let formatter = Show.timeFormatter
+        return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = .current
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f
+    }()
+}
+
+public enum LotRadioDefaults {
+    public static let siteURL = URL(string: "https://www.thelotradio.com/")!
+    public static let calendarURL = URL(string: "https://www.thelotradio.com/calendar")!
+    public static let fallbackStreamURL = URL(string: "https://live-test.thelotradio.com/live/vsource_video/index.m3u8")!
+    public static let fallbackPosterURL = URL(string: "https://live-test.thelotradio.com/live/latest.png")!
+    public static let userAgent = "LotRadioMac/0.1 (personal listener)"
+    public static let logDirectoryName = "LotRadio"
+}
