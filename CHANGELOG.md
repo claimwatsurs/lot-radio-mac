@@ -5,6 +5,19 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-11-26
+
+### Changed
+
+- The name share button stays hidden until the pointer is on that row, the button has keyboard focus, or its menu is open. The row and genre pill also have the same choices on a right-click, and VoiceOver can open them.
+- The compact mini player's full-screen button shows when it has keyboard focus. A right-click on the mini player includes Full Screen.
+
+### Fixed
+
+- A playback test no longer warns about an unused variable.
+
+Screenshots for the views that changed are in `docs/screenshots/0.3.2/`.
+
 ## [0.3.1] - 2026-11-26
 
 ### Changed
@@ -75,7 +88,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...HEAD
+[0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...HEAD
+[0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...a6b3273
 [0.3.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/f1f5b8d...1ffd9dd
 [0.2.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/c580d27...f1f5b8d
 [0.1.0]: https://github.com/claimwatsurs/lot-radio-mac/commit/c580d27

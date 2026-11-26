@@ -83,7 +83,7 @@ final class PlaybackRecoveryTests: XCTestCase {
     }
 
     func testRecoveryDoesNotTurnPlaybackBackOn() {
-        var token = PlaybackSessionToken()
+        let token = PlaybackSessionToken()
         XCTAssertFalse(PlaybackSession.recoveryMayApply(startedGeneration: token.generation, token: token))
     }
 

@@ -12,6 +12,7 @@ final class MiniPlayerChrome: ObservableObject {
 struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var chrome: MiniPlayerChrome
+    @FocusState private var compactFullScreenFocused: Bool
 
     private var showControls: Bool {
         chrome.pointerInside || chrome.adjustingVolume
@@ -28,6 +29,9 @@ struct MiniPlayerView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: model.settings.miniLayout)
+        .contextMenu {
+            Button("Full Screen") { toggleFullScreen() }
+        }
     }
 
     private var videoBody: some View {
@@ -207,10 +211,11 @@ struct MiniPlayerView: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
-                    .opacity(chrome.pointerInside ? 1 : 0)
+                    .opacity(chrome.pointerInside || compactFullScreenFocused ? 1 : 0)
             }
             .buttonStyle(.plain)
-            .allowsHitTesting(chrome.pointerInside)
+            .focusable()
+            .focused($compactFullScreenFocused)
             .accessibilityLabel("Full screen")
             Button(action: model.togglePlayback) {
                 Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")

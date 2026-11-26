@@ -158,7 +158,89 @@ enum SpotifyOpener {
     }
 }
 
-/// One share button per name. The slot stays put so hovering does not move the text.
+struct NameLinkCommands {
+    var kind: NameShareButton.Kind
+    var name: String
+    var showTitle: String?
+    var showPage: URL?
+
+    func spotify() {
+        switch kind {
+        case .artist: SpotifyOpener.openArtist(name)
+        case .genre: SpotifyOpener.openGenre(name)
+        }
+    }
+
+    func youtube() {
+        let query = MediaSearch.contextualQuery(name: name, showTitle: showTitle)
+        NSWorkspace.shared.open(MediaSearch.youtube(query: query))
+    }
+
+    func soundcloud() {
+        NSWorkspace.shared.open(MediaSearch.soundcloud(query: name))
+    }
+
+    func openShowPage() {
+        guard let showPage else { return }
+        NSWorkspace.shared.open(showPage)
+    }
+
+    func copyName() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(name, forType: .string)
+    }
+}
+
+/// Holds the AppKit view the name menu is anchored to, so the button can stay visible while the menu is open.
+final class NameMenuAnchor: ObservableObject {
+    fileprivate weak var view: NSView?
+
+    func pop(_ commands: NameLinkCommands) {
+        guard let view else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        add(menu, title: "Spotify", action: commands.spotify)
+        add(menu, title: "YouTube", action: commands.youtube)
+        add(menu, title: "SoundCloud", action: commands.soundcloud)
+        if commands.showPage != nil {
+            add(menu, title: "Lot Radio show page", action: commands.openShowPage)
+        }
+        menu.addItem(.separator())
+        add(menu, title: "Copy name", action: commands.copyName)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height), in: view)
+    }
+
+    private func add(_ menu: NSMenu, title: String, action: @escaping () -> Void) {
+        let item = NSMenuItem(title: title, action: #selector(NameMenuActionBox.run), keyEquivalent: "")
+        let box = NameMenuActionBox(action)
+        item.target = box
+        item.representedObject = box
+        menu.addItem(item)
+    }
+}
+
+private final class NameMenuActionBox: NSObject {
+    let action: () -> Void
+    init(_ action: @escaping () -> Void) { self.action = action }
+    @objc func run() { action() }
+}
+
+private struct NameMenuAnchorView: NSViewRepresentable {
+    var anchor: NameMenuAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.setAccessibilityElement(false)
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        anchor.view = nsView
+    }
+}
+
+/// One share button per name. The slot stays put so showing it does not move the text.
 struct NameShareButton: View {
     enum Kind { case artist, genre }
     var kind: Kind
@@ -166,46 +248,45 @@ struct NameShareButton: View {
     var showTitle: String?
     var showPage: URL?
     var tint: Color = Theme.muted
-    var visible: Bool
+    var rowHovering: Bool
+    @Binding var openToken: Int
 
+    @StateObject private var anchor = NameMenuAnchor()
+    @State private var menuOpen = false
+    @FocusState private var focused: Bool
     @Environment(\.releaseScreenshot) private var releaseScreenshot
+    @Environment(\.revealedLinkName) private var revealedName
+
+    private var shown: Bool {
+        rowHovering || focused || menuOpen || revealedName == name
+    }
+
+    private var commands: NameLinkCommands {
+        NameLinkCommands(kind: kind, name: name, showTitle: showTitle, showPage: showPage)
+    }
 
     var body: some View {
         Group {
             if releaseScreenshot {
                 icon
+                    .opacity(shown ? 1 : 0)
+                    .accessibilityLabel("Links for \(name)")
             } else {
-                Menu {
-                    Button("Spotify", action: openSpotify)
-                    Button("YouTube") {
-                        let query = MediaSearch.contextualQuery(name: name, showTitle: showTitle)
-                        NSWorkspace.shared.open(MediaSearch.youtube(query: query))
-                    }
-                    Button("SoundCloud") {
-                        NSWorkspace.shared.open(MediaSearch.soundcloud(query: name))
-                    }
-                    if let showPage {
-                        Button("Lot Radio show page") {
-                            NSWorkspace.shared.open(showPage)
-                        }
-                    }
-                    Divider()
-                    Button("Copy name") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(name, forType: .string)
-                    }
-                } label: {
-                    icon
+                Button(action: openMenu) {
+                    icon.opacity(shown ? 1 : 0)
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                .buttonStyle(.plain)
+                .focusable()
+                .focused($focused)
+                .accessibilityLabel("Links for \(name)")
+                .background(NameMenuAnchorView(anchor: anchor))
             }
         }
         .frame(width: 14, height: 14)
-        .opacity(visible ? 1 : 0)
-        .allowsHitTesting(visible)
-        .accessibilityLabel("Links for \(name)")
+        .onChange(of: openToken) { _, token in
+            guard token > 0 else { return }
+            openMenu()
+        }
     }
 
     private var icon: some View {
@@ -214,10 +295,51 @@ struct NameShareButton: View {
             .foregroundStyle(tint)
     }
 
-    private func openSpotify() {
-        switch kind {
-        case .artist: SpotifyOpener.openArtist(name)
-        case .genre: SpotifyOpener.openGenre(name)
+    private func openMenu() {
+        let commands = commands
+        menuOpen = true
+        DispatchQueue.main.async {
+            anchor.pop(commands)
+            menuOpen = false
+        }
+    }
+}
+
+private struct NameLinkAccess: ViewModifier {
+    var commands: NameLinkCommands
+    var openMenu: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                Button("Spotify", action: commands.spotify)
+                Button("YouTube", action: commands.youtube)
+                Button("SoundCloud", action: commands.soundcloud)
+                if commands.showPage != nil {
+                    Button("Lot Radio show page", action: commands.openShowPage)
+                }
+                Divider()
+                Button("Copy name", action: commands.copyName)
+            }
+            .accessibilityAction(named: Text("Links for \(commands.name)"), openMenu)
+            .accessibilityAction(named: Text("Spotify"), commands.spotify)
+            .accessibilityAction(named: Text("YouTube"), commands.youtube)
+            .accessibilityAction(named: Text("SoundCloud"), commands.soundcloud)
+            .accessibilityAction(named: Text("Copy name"), commands.copyName)
+            .modifier(ShowPageAccess(enabled: commands.showPage != nil, action: commands.openShowPage))
+    }
+}
+
+private struct ShowPageAccess: ViewModifier {
+    var enabled: Bool
+    var action: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAction(named: Text("Lot Radio show page"), action)
+        } else {
+            content
         }
     }
 }
@@ -253,9 +375,11 @@ private struct NameRow: View {
     var font: Font
     var color: Color
     @State private var hovering = false
-    @Environment(\.revealedLinkName) private var revealedLinkName
+    @State private var openToken = 0
 
-    private var showButton: Bool { hovering || revealedLinkName == name }
+    private var commands: NameLinkCommands {
+        NameLinkCommands(kind: kind, name: name, showTitle: showTitle, showPage: showPage)
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -269,11 +393,12 @@ private struct NameRow: View {
                 showTitle: showTitle,
                 showPage: showPage,
                 tint: color.opacity(0.7),
-                visible: showButton
+                rowHovering: hovering,
+                openToken: $openToken
             )
         }
         .onHover { hovering = $0 }
-        .animation(.easeInOut(duration: 0.15), value: showButton)
+        .modifier(NameLinkAccess(commands: commands) { openToken += 1 })
     }
 }
 
@@ -311,9 +436,11 @@ private struct GenrePill: View {
     var showTitle: String?
     var showPage: URL?
     @State private var hovering = false
-    @Environment(\.revealedLinkName) private var revealedLinkName
+    @State private var openToken = 0
 
-    private var showButton: Bool { hovering || revealedLinkName == genre }
+    private var commands: NameLinkCommands {
+        NameLinkCommands(kind: .genre, name: genre, showTitle: showTitle, showPage: showPage)
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -325,7 +452,8 @@ private struct GenrePill: View {
                 showTitle: showTitle,
                 showPage: showPage,
                 tint: accent,
-                visible: showButton
+                rowHovering: hovering,
+                openToken: $openToken
             )
         }
         .foregroundStyle(accent)
@@ -333,7 +461,7 @@ private struct GenrePill: View {
         .padding(.vertical, 3)
         .background(accent.opacity(0.16), in: Capsule())
         .onHover { hovering = $0 }
-        .animation(.easeInOut(duration: 0.15), value: showButton)
+        .modifier(NameLinkAccess(commands: commands) { openToken += 1 })
     }
 }
 
