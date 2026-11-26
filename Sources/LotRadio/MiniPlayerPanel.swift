@@ -1,4 +1,5 @@
 import AppKit
+import LotRadioCore
 import SwiftUI
 
 /// Always-on-top, draggable, resizable floating video panel. Borderless, 16:9, no traffic lights.

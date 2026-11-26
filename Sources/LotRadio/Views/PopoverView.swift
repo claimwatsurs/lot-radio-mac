@@ -9,7 +9,7 @@ struct PopoverView: View {
     @State private var tab: PopoverTab = .now
     @Namespace private var tabPill
 
-    private var accent: Color { Theme.accent(for: model.settings.accentTheme) }
+    private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
     private var liveColorToken: Color { Theme.live(for: model.settings.accentTheme) }
 
     var body: some View {

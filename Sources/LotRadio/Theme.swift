@@ -1,3 +1,4 @@
+import LotRadioCore
 import SwiftUI
 
 enum Theme {
@@ -9,7 +10,7 @@ enum Theme {
     static let text = Color.white
     static let muted = Color(red: 0.68, green: 0.67, blue: 0.64)
 
-    static func accent(for theme: AccentTheme) -> Color {
+    static func accentColor(for theme: AccentTheme) -> Color {
         switch theme {
         case .lotYellow: return Color(red: 0.93, green: 0.68, blue: 0.28)
         case .ember: return Color(red: 0.90, green: 0.32, blue: 0.24)

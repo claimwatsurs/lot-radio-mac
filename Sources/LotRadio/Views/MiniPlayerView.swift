@@ -1,4 +1,5 @@
 import AppKit
+import LotRadioCore
 import SwiftUI
 
 @MainActor
@@ -16,7 +17,7 @@ struct MiniPlayerView: View {
         chrome.pointerInside || chrome.adjustingVolume
     }
 
-    private var accent: Color { Theme.accent(for: model.settings.accentTheme) }
+    private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
 
     var body: some View {
         Group {
@@ -196,7 +197,7 @@ struct MiniPlayerView: View {
                     model.setAccent(theme)
                 } label: {
                     Circle()
-                        .fill(Theme.accent(for: theme))
+                        .fill(Theme.accentColor(for: theme))
                         .frame(width: 12, height: 12)
                         .overlay(
                             Circle().stroke(Color.white.opacity(model.settings.accentTheme == theme ? 0.9 : 0), lineWidth: 1)
