@@ -268,27 +268,34 @@ struct GenrePills: View {
     var accent: Color
     var showTitle: String? = nil
     var showPage: URL? = nil
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
 
     var body: some View {
         if genres.isEmpty {
             EmptyView()
+        } else if releaseScreenshot {
+            pills
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(genres, id: \.self) { genre in
-                        HStack(spacing: 4) {
-                            Text(genre)
-                                .font(.system(size: 10, weight: .semibold))
-                            SpotifyFindButton(kind: .genre, query: genre, showTitle: showTitle, showPage: showPage)
-                        }
-                        .foregroundStyle(accent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(accent.opacity(0.16), in: Capsule())
-                        .contextMenu {
-                            Button("Find on Spotify") { SpotifyOpener.openGenre(genre) }
-                        }
-                    }
+                pills
+            }
+        }
+    }
+
+    private var pills: some View {
+        HStack(spacing: 6) {
+            ForEach(genres, id: \.self) { genre in
+                HStack(spacing: 4) {
+                    Text(genre)
+                        .font(.system(size: 10, weight: .semibold))
+                    SpotifyFindButton(kind: .genre, query: genre, showTitle: showTitle, showPage: showPage)
+                }
+                .foregroundStyle(accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(accent.opacity(0.16), in: Capsule())
+                .contextMenu {
+                    Button("Find on Spotify") { SpotifyOpener.openGenre(genre) }
                 }
             }
         }
