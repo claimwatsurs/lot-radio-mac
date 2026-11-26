@@ -33,6 +33,9 @@ struct MiniPlayerView: View {
     private var videoBody: some View {
         ZStack {
             VideoSurface(player: model.player, gravity: .resizeAspect)
+                .onTapGesture(count: 2) {
+                    FullScreenPlayerController.shared.toggle(player: model.player)
+                }
 
             VStack {
                 HStack {
@@ -60,6 +63,17 @@ struct MiniPlayerView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Show artist and genre")
+                    Button {
+                        FullScreenPlayerController.shared.toggle(player: model.player)
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Full screen")
                     Button {
                         model.cycleMiniLayout()
                     } label: {
@@ -110,6 +124,16 @@ struct MiniPlayerView: View {
                     .foregroundStyle(.white)
                     .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
 
+                    Button {
+                        SharePresenter.present(message: MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? []))
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Share")
+
                     Slider(
                         value: Binding(
                             get: { model.volume },
@@ -139,8 +163,9 @@ struct MiniPlayerView: View {
                 )
                 if model.settings.miniLayout == .videoInfo || chrome.showInfo, let show = model.nowPlaying {
                     VStack(alignment: .leading, spacing: 4) {
-                        ArtistLine(artists: show.artists)
-                        GenrePills(genres: show.genres, accent: accent)
+                        ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
+                        GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
+                        ShareRow(show: show)
                     }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 4)

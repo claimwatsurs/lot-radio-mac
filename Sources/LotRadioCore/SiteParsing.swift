@@ -261,7 +261,8 @@ public enum SiteParsing: Sendable {
             descriptionHTML: description,
             artists: ShowDetails.artists(title: title, explicit: explicitArtists),
             genres: ShowDetails.genres(description: description, explicit: explicitGenres),
-            blurb: ShowDetails.blurb(from: description)
+            blurb: ShowDetails.blurb(from: description),
+            pageURL: MediaSearch.showPage(in: description, fields: stringList(item["url"]) + stringList(item["href"]) + stringList(item["link"]) + stringList(item["page"]))
         )
     }
 

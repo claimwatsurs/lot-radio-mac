@@ -224,7 +224,21 @@ struct PopoverView: View {
             .help("Open the floating video player")
         }
         .onTapGesture(count: 2) {
-            popOutToMiniPlayer()
+            FullScreenPlayerController.shared.toggle(player: model.player)
+        }
+        .overlay(alignment: .topLeading) {
+            Button {
+                FullScreenPlayerController.shared.toggle(player: model.player)
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(.black.opacity(0.55), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel("Full screen")
         }
     }
 
@@ -302,6 +316,12 @@ struct PopoverView: View {
             }
             Button("About Lot Radio Player") {
                 showAbout = true
+            }
+            Button("Share") {
+                SharePresenter.present(message: MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? []))
+            }
+            Button("Copy Link") {
+                SharePresenter.copyStationLink()
             }
             Divider()
             Button("Quit") {
@@ -410,9 +430,9 @@ struct ScheduleRow: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !show.artists.isEmpty {
-                    ArtistLine(artists: show.artists)
+                    ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
                 }
-                GenrePills(genres: show.genres, accent: accent)
+                GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
                 if expanded, let blurb = show.blurb {
                     Text(blurb)
                         .font(.system(size: 11))

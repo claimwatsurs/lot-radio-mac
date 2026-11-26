@@ -2,6 +2,76 @@ import AppKit
 import LotRadioCore
 import SwiftUI
 
+struct ShareRow: View {
+    var show: Show?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ShareWell(message: message, url: LotRadioDefaults.siteURL)
+            Button("Copy Link") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(LotRadioDefaults.siteURL.absoluteString, forType: .string)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var message: String {
+        MediaSearch.shareMessage(showTitle: show?.title, artists: show?.artists ?? [])
+    }
+}
+
+struct ShareWell: NSViewRepresentable {
+    var message: String
+    var url: URL
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(title: "Share", target: context.coordinator, action: #selector(Coordinator.share(_:)))
+        button.bezelStyle = .inline
+        button.isBordered = false
+        button.font = .systemFont(ofSize: 11, weight: .medium)
+        button.contentTintColor = .secondaryLabelColor
+        return button
+    }
+
+    func updateNSView(_ nsView: NSButton, context: Context) {
+        context.coordinator.message = message
+        context.coordinator.url = url
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(message: message, url: url) }
+
+    final class Coordinator: NSObject {
+        var message: String
+        var url: URL
+        init(message: String, url: URL) {
+            self.message = message
+            self.url = url
+        }
+
+        @objc func share(_ sender: NSButton) {
+            let picker = NSSharingServicePicker(items: [message as NSString, url as NSURL])
+            picker.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        }
+    }
+}
+
+enum SharePresenter {
+    static func present(message: String) {
+        let picker = NSSharingServicePicker(items: [message as NSString, LotRadioDefaults.siteURL as NSURL])
+        guard let view = NSApp.keyWindow?.contentView ?? NSApp.mainWindow?.contentView else { return }
+        let rect = NSRect(x: view.bounds.midX - 1, y: view.bounds.midY, width: 2, height: 2)
+        picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
+    }
+
+    static func copyStationLink() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(LotRadioDefaults.siteURL.absoluteString, forType: .string)
+    }
+}
+
 enum SpotifyOpener {
     static func openArtist(_ name: String) {
         let installed = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "spotify:search:Lot")!) != nil
@@ -33,20 +103,73 @@ struct SpotifyFindButton: View {
     enum Kind { case artist, genre }
     var kind: Kind
     var query: String
+    var showTitle: String?
+    var showPage: URL?
 
     var body: some View {
-        Button(action: open) {
-            SpotifyGlyph()
-                .frame(width: 12, height: 12)
+        HStack(spacing: 4) {
+            Button(action: openSpotify) {
+                SpotifyGlyph()
+                    .frame(width: 12, height: 12)
+            }
+            .buttonStyle(.plain)
+            .help("Find on Spotify")
+            DiscoveryLinksMenu(kind: kind, query: query, showTitle: showTitle, showPage: showPage)
         }
-        .buttonStyle(.plain)
-        .help("Find on Spotify")
         .contextMenu {
-            Button("Find on Spotify", action: open)
+            Button("Find on Spotify", action: openSpotify)
+            Button("Search YouTube") { openWeb(MediaSearch.youtube(query: MediaSearch.contextualQuery(name: query, showTitle: showTitle))) }
+            Button("Search SoundCloud") { openWeb(MediaSearch.soundcloud(query: query)) }
+            if let showPage {
+                Button("Open show page") { openWeb(showPage) }
+            }
         }
     }
 
-    private func open() {
+    private func openSpotify() {
+        switch kind {
+        case .artist: SpotifyOpener.openArtist(query)
+        case .genre: SpotifyOpener.openGenre(query)
+        }
+    }
+
+    private func openWeb(_ url: URL) {
+        NSWorkspace.shared.open(url)
+    }
+}
+
+struct DiscoveryLinksMenu: View {
+    var kind: SpotifyFindButton.Kind
+    var query: String
+    var showTitle: String?
+    var showPage: URL?
+
+    var body: some View {
+        Menu {
+            Button("Spotify search") { openSpotify() }
+            Button("YouTube search") {
+                NSWorkspace.shared.open(MediaSearch.youtube(query: MediaSearch.contextualQuery(name: query, showTitle: showTitle)))
+            }
+            Button("SoundCloud search") {
+                NSWorkspace.shared.open(MediaSearch.soundcloud(query: query))
+            }
+            if let showPage {
+                Button("Show page on thelotradio.com") {
+                    NSWorkspace.shared.open(showPage)
+                }
+            }
+        } label: {
+            Image(systemName: "link")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Links")
+    }
+
+    private func openSpotify() {
         switch kind {
         case .artist: SpotifyOpener.openArtist(query)
         case .genre: SpotifyOpener.openGenre(query)
@@ -56,6 +179,8 @@ struct SpotifyFindButton: View {
 
 struct ArtistLine: View {
     var artists: [String]
+    var showTitle: String? = nil
+    var showPage: URL? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -65,10 +190,7 @@ struct ArtistLine: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    SpotifyFindButton(kind: .artist, query: artist)
-                }
-                .contextMenu {
-                    Button("Find on Spotify") { SpotifyOpener.openArtist(artist) }
+                    SpotifyFindButton(kind: .artist, query: artist, showTitle: showTitle, showPage: showPage)
                 }
             }
         }
@@ -78,6 +200,8 @@ struct ArtistLine: View {
 struct GenrePills: View {
     var genres: [String]
     var accent: Color
+    var showTitle: String? = nil
+    var showPage: URL? = nil
 
     var body: some View {
         if genres.isEmpty {
@@ -89,7 +213,7 @@ struct GenrePills: View {
                         HStack(spacing: 4) {
                             Text(genre)
                                 .font(.system(size: 10, weight: .semibold))
-                            SpotifyFindButton(kind: .genre, query: genre)
+                            SpotifyFindButton(kind: .genre, query: genre, showTitle: showTitle, showPage: showPage)
                         }
                         .foregroundStyle(accent)
                         .padding(.horizontal, 8)
@@ -114,9 +238,10 @@ struct ShowInfoBlock: View {
         VStack(alignment: .leading, spacing: 8) {
             if let show {
                 if !show.artists.isEmpty {
-                    ArtistLine(artists: show.artists)
+                    ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
                 }
-                GenrePills(genres: show.genres, accent: accent)
+                GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
+                ShareRow(show: show)
                 if let blurb = show.blurb {
                     Text(blurb)
                         .font(.system(size: 12))

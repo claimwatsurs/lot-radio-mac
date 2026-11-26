@@ -13,6 +13,31 @@ final class SpotifyAndScheduleTests: XCTestCase {
         XCTAssertEqual(SpotifyLookup.splitArtists("AxB"), ["AxB"])
     }
 
+    func testSearchAndShareURLs() {
+        XCTAssertEqual(MediaSearch.contextualQuery(name: "Nicola Cruz", showTitle: nil), "Nicola Cruz DJ")
+        XCTAssertEqual(
+            MediaSearch.contextualQuery(name: "Nicola Cruz", showTitle: "Night Shift"),
+            "Nicola Cruz Night Shift"
+        )
+        let youtube = MediaSearch.youtube(query: "Nicola Cruz DJ")
+        XCTAssertEqual(
+            youtube.absoluteString,
+            "https://www.youtube.com/results?search_query=Nicola%20Cruz%20DJ"
+        )
+        let soundcloud = MediaSearch.soundcloud(query: "House")
+        XCTAssertEqual(soundcloud.absoluteString, "https://soundcloud.com/search?q=House")
+        let page = MediaSearch.showPage(
+            in: "Listen https://www.thelotradio.com/shows/bright-patterns tonight",
+            fields: []
+        )
+        XCTAssertEqual(page?.absoluteString, "https://www.thelotradio.com/shows/bright-patterns")
+        XCTAssertNil(MediaSearch.showPage(in: "https://www.thelotradio.com/", fields: []))
+        XCTAssertEqual(
+            MediaSearch.shareMessage(showTitle: "Night Shift", artists: ["Nicola Cruz", "Cosmic JD"]),
+            "Nicola Cruz, Cosmic JD — Night Shift on The Lot Radio"
+        )
+    }
+
     func testSpotifyURLBuilding() {
         let app = SpotifyLookup.artistURL(name: "Nicola Cruz", appInstalled: true)
         XCTAssertEqual(app.absoluteString, "spotify:search:Nicola%20Cruz")

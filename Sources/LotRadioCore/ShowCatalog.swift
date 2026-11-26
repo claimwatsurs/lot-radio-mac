@@ -83,6 +83,70 @@ public enum SpotifyLookup: Sendable {
     }
 }
 
+public enum MediaSearch: Sendable {
+    /// Artist or genre plus show title when we have one, otherwise " DJ".
+    public static func contextualQuery(name: String, showTitle: String?) -> String {
+        let title = showTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !title.isEmpty, title.caseInsensitiveCompare(name) != .orderedSame, !name.localizedCaseInsensitiveContains(title) {
+            return "\(name) \(title)"
+        }
+        return "\(name) DJ"
+    }
+
+    public static func youtube(query: String) -> URL {
+        URL(string: "https://www.youtube.com/results?search_query=\(queryEncode(query))")!
+    }
+
+    public static func soundcloud(query: String) -> URL {
+        URL(string: "https://soundcloud.com/search?q=\(queryEncode(query))")!
+    }
+
+    public static func showPage(in description: String?, fields: [String]) -> URL? {
+        let candidates = fields + urls(in: description ?? "")
+        for raw in candidates {
+            guard let url = URL(string: raw), let host = url.host?.lowercased(), host.contains("thelotradio.com") else { continue }
+            let path = url.path
+            if path.isEmpty || path == "/" { continue }
+            return url
+        }
+        return nil
+    }
+
+    public static func shareMessage(showTitle: String?, artists: [String]) -> String {
+        let who = artists.joined(separator: ", ")
+        switch (showTitle?.trimmingCharacters(in: .whitespacesAndNewlines), who.isEmpty) {
+        case let (title?, false) where !title.isEmpty:
+            return "\(who) — \(title) on The Lot Radio"
+        case let (title?, true) where !title.isEmpty:
+            return "\(title) on The Lot Radio"
+        case (_, false):
+            return "\(who) on The Lot Radio"
+        default:
+            return "The Lot Radio"
+        }
+    }
+
+    public static func queryEncode(_ value: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=?#")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
+    private static func urls(in text: String) -> [String] {
+        var found: [String] = []
+        var start = text.startIndex
+        while let range = text.range(of: "https://", range: start..<text.endIndex) {
+            var end = range.lowerBound
+            while end < text.endIndex, !text[end].isWhitespace, text[end] != "\"", text[end] != "<", text[end] != ")" {
+                end = text.index(after: end)
+            }
+            found.append(String(text[range.lowerBound..<end]))
+            start = end
+        }
+        return found
+    }
+}
+
 public enum ShowDetails: Sendable {
     public static func artists(title: String, explicit: [String]) -> [String] {
         let source: String

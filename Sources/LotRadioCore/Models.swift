@@ -30,6 +30,8 @@ public struct Show: Equatable, Identifiable, Sendable {
     public var artists: [String]
     public var genres: [String]
     public var blurb: String?
+    /// A thelotradio.com show page when the schedule actually includes one.
+    public var pageURL: URL?
 
     public init(
         id: String,
@@ -39,7 +41,8 @@ public struct Show: Equatable, Identifiable, Sendable {
         descriptionHTML: String? = nil,
         artists: [String] = [],
         genres: [String] = [],
-        blurb: String? = nil
+        blurb: String? = nil,
+        pageURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -49,6 +52,7 @@ public struct Show: Equatable, Identifiable, Sendable {
         self.artists = artists
         self.genres = genres
         self.blurb = blurb
+        self.pageURL = pageURL
     }
 
     public func isOn(at date: Date) -> Bool {
