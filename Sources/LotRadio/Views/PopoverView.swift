@@ -143,30 +143,40 @@ struct PopoverView: View {
     }
 
     private var schedulePage: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    let days = ScheduleBoard.days(in: model.schedule)
-                    if days.count <= 1 {
-                        Text(days.isEmpty ? "No schedule published." : "Only today is on the homepage.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.muted)
+        Group {
+            if releaseScreenshot {
+                scheduleList
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        scheduleList
                     }
-                    ForEach(days) { day in
-                        Text(day.startOfDay.formatted(.dateTime.weekday(.wide).month().day()))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
-                        ForEach(day.shows) { show in
-                            ScheduleRow(show: show, isLive: model.nowPlaying?.id == show.id, accent: accent)
-                                .id(show.id)
+                    .frame(maxHeight: 280)
+                    .onAppear {
+                        if let id = model.nowPlaying?.id {
+                            proxy.scrollTo(id, anchor: .center)
                         }
                     }
                 }
             }
-            .frame(maxHeight: 280)
-            .onAppear {
-                if let id = model.nowPlaying?.id {
-                    proxy.scrollTo(id, anchor: .center)
+        }
+    }
+
+    private var scheduleList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            let days = ScheduleBoard.days(in: model.schedule)
+            if days.count <= 1 {
+                Text(days.isEmpty ? "No schedule published." : "Only today is on the homepage.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+            }
+            ForEach(days) { day in
+                Text(day.startOfDay.formatted(.dateTime.weekday(.wide).month().day()))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                ForEach(day.shows) { show in
+                    ScheduleRow(show: show, isLive: model.nowPlaying?.id == show.id, accent: accent)
+                        .id(show.id)
                 }
             }
         }
