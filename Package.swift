@@ -23,6 +23,7 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("AVKit"),
                 .linkedFramework("MediaPlayer"),
+                .linkedFramework("Network"),
                 .linkedFramework("Combine"),
             ]
         ),

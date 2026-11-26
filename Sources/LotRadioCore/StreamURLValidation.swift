@@ -1,7 +1,7 @@
 import Foundation
 
 public enum StreamURLValidation: Sendable {
-    /// Returns a validated http(s) URL, or nil if the string is empty/invalid.
+    /// Returns a validated https URL, or nil if the string is empty or not https.
     public static func validated(_ raw: String?) -> URL? {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -9,7 +9,7 @@ public enum StreamURLValidation: Sendable {
         guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased() else {
             return nil
         }
-        guard scheme == "https" || scheme == "http" else { return nil }
+        guard scheme == "https" else { return nil }
         guard url.host != nil else { return nil }
         return url
     }

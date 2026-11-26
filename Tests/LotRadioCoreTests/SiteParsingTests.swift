@@ -39,6 +39,23 @@ final class SiteParsingTests: XCTestCase {
         XCTAssertNil(SiteParsing.currentShow(in: shows, at: later))
     }
 
+    func testLiveHomepageScheduleKeepsEscapedHTMLQuotes() throws {
+        let html = try fixture("live-homepage-snippet.html")
+        XCTAssertEqual(
+            SiteParsing.preferredLiveStreamURL(in: html)?.absoluteString,
+            "https://live-test.thelotradio.com/live/index.m3u8"
+        )
+        let shows = SiteParsing.shows(in: html)
+        XCTAssertEqual(
+            shows.map(\.title),
+            ["RESTREAM", "7 Years of Bright Patterns with Vicki Siolos", "RIP Magic"]
+        )
+        let rip = try XCTUnwrap(shows.first { $0.title == "RIP Magic" })
+        XCTAssertTrue(rip.descriptionHTML?.contains("href=\"https://www.instagram.com/rip__magic/\"") == true)
+        let during = iso("2026-11-12T11:30:00-05:00")
+        XCTAssertEqual(SiteParsing.currentShow(in: shows, at: during)?.title, "RIP Magic")
+    }
+
     func testEscapedScheduleJSON() throws {
         let html = try fixture("escaped-homepage.html")
         let shows = SiteParsing.shows(in: html)

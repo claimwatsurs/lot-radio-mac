@@ -148,6 +148,18 @@ struct PopoverView: View {
             .buttonStyle(.plain)
             .foregroundStyle(Theme.muted)
             .accessibilityLabel("Open official website")
+
+            Button {
+                model.shutdown()
+                NSApp.terminate(nil)
+            } label: {
+                Text("Quit")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.muted)
+            .keyboardShortcut("q", modifiers: .command)
+            .accessibilityLabel("Quit")
         }
     }
 }

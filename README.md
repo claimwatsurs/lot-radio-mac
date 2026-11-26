@@ -115,7 +115,7 @@ CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac
 
 - Zero third-party Swift packages.
 - No secrets, API keys, or tokens in the repo or the app.
-- HTTPS is preferred; a custom URL must be `http` or `https`.
+- A custom stream URL must be `https`. Blank means discover from the official site.
 - The app is not sandboxed in this version so it can write logs under `~/Library/Logs/LotRadio` and open the official site; it does not request camera, microphone, location, or keychain access.
 - No persistence as a login item is installed automatically.
 - Stream discovery only talks to the official site and then to the published playlist host.

@@ -133,15 +133,58 @@ public enum SiteParsing: Sendable {
         return value
     }
 
+    /// Peel one JavaScript string-escape layer.
+    ///
+    /// The official homepage embeds JSON inside a script payload, so quotes are
+    /// written as `\"`. HTML attributes inside show descriptions are escaped one
+    /// level further (`\\\"`). A global replacement of `\"` turns those attribute
+    /// quotes into raw quotes and the schedule array no longer parses.
+    /// Walking escapes left to right turns `\"` into `"` and `\\\"` into `\"`,
+    /// which is what `JSONSerialization` expects. JSON escapes such as `\n` are
+    /// left in place.
     static func unescape(_ html: String) -> String {
-        html
-            .replacingOccurrences(of: "\\\"", with: "\"")
-            .replacingOccurrences(of: "\\/", with: "/")
-            .replacingOccurrences(of: "\\u003c", with: "<")
-            .replacingOccurrences(of: "\\u003e", with: ">")
-            .replacingOccurrences(of: "\\u003C", with: "<")
-            .replacingOccurrences(of: "\\u003E", with: ">")
-            .replacingOccurrences(of: "\\u0026", with: "&")
+        var output = String()
+        output.reserveCapacity(html.count)
+        var index = html.startIndex
+        while index < html.endIndex {
+            let character = html[index]
+            guard character == "\\" else {
+                output.append(character)
+                index = html.index(after: index)
+                continue
+            }
+            let next = html.index(after: index)
+            guard next < html.endIndex else {
+                output.append(character)
+                break
+            }
+            switch html[next] {
+            case "\\":
+                output.append("\\")
+                index = html.index(after: next)
+            case "\"":
+                output.append("\"")
+                index = html.index(after: next)
+            case "/":
+                output.append("/")
+                index = html.index(after: next)
+            case "u":
+                let hexStart = html.index(after: next)
+                if let hexEnd = html.index(hexStart, offsetBy: 4, limitedBy: html.endIndex),
+                   let value = UInt32(html[hexStart..<hexEnd], radix: 16),
+                   let scalar = Unicode.Scalar(value) {
+                    output.append(Character(scalar))
+                    index = hexEnd
+                } else {
+                    output.append(character)
+                    index = next
+                }
+            default:
+                output.append(character)
+                index = next
+            }
+        }
+        return output
     }
 
     private static func attribute(named name: String, in line: String) -> String? {

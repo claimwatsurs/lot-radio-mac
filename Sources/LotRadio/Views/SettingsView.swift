@@ -16,7 +16,7 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                         .font(.system(size: 11))
                 }
-                Text("If this is empty, the app reads the official website and uses the live address published there. If that fails, it falls back to a known live playlist.")
+                Text("If this is empty, the app reads the official website and uses the live address published there. If that fails, it falls back to a known live playlist. A custom address must be https.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Toggle("Prefer audio-only when a separate audio playlist is available", isOn: Binding(

@@ -4,7 +4,10 @@ import XCTest
 final class AppSettingsTests: XCTestCase {
     func testURLValidation() {
         XCTAssertNotNil(StreamURLValidation.validated("https://example.com/live/index.m3u8"))
-        XCTAssertNotNil(StreamURLValidation.validated("  http://example.com/a.m3u8  "))
+        XCTAssertNotNil(StreamURLValidation.validated("  https://example.com/a.m3u8  "))
+        XCTAssertNil(StreamURLValidation.validated("  http://example.com/a.m3u8  "))
+        XCTAssertNil(StreamURLValidation.validated("http://example.com/a.m3u8"))
+        XCTAssertFalse(StreamURLValidation.isValid("http://example.com/a.m3u8"))
         XCTAssertNil(StreamURLValidation.validated(""))
         XCTAssertNil(StreamURLValidation.validated("   "))
         XCTAssertNil(StreamURLValidation.validated("ftp://example.com/a.m3u8"))
