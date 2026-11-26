@@ -51,10 +51,10 @@ That URL sometimes changes, which is why the app tries to read the current one f
 - Lives in the menu bar only (icon, no title; no Dock icon).
 - Play / pause and volume in a compact dark popover, with a live indicator.
 - Optional floating mini player: video, always on-top, resizable, draggable, rounded and slightly blurred controls on hover.
-- Auto-discovers the livestream URL from https://www.thelotradio.com/. If that fails, it uses a built-in fallback. You can also paste your own URL in Settings.
+- Auto-discovers the livestream URL from https://www.thelotradio.com/. If that fails, it uses a built-in fallback.
 - Shows the current program when the homepage includes a schedule.
 - Reconnects automatically with backoff if the stream drops.
-- Optional audio-only mode when the master playlist advertises a separate audio track.
+- Volume and mute stay in sync between the popover and the floating player, and are remembered on this Mac.
 - Media keys / Now Playing on the Mac.
 - Local event, error, and crash logs only. Nothing is sent to a server we control.
 
@@ -70,7 +70,7 @@ Logs are written to:
 ~/Library/Logs/LotRadio/crash-YYYY-MM-DD.log
 ```
 
-Errors and crashes include a stack trace so we can debug later. You can open the folder from Settings.
+Errors and crashes include a stack trace so we can debug later. Logs stay in `~/Library/Logs/LotRadio`.
 
 ## Stack (and why)
 
@@ -99,7 +99,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 ## How it works under the hood
 
-1. On play, `StreamResolver` checks Settings for a custom URL. If that is empty, it downloads the official homepage and scans it for live `.m3u8` addresses, ignoring archived episode recordings. If nothing usable is found, or the site cannot be reached, it uses the fallback URL.
+1. On play, `StreamResolver` downloads the official homepage and scans it for live `.m3u8` addresses, ignoring archived episode recordings. If nothing usable is found, or the site cannot be reached, it uses the fallback URL. A previously saved custom URL in UserDefaults is still honored, but there is no settings window.
 2. It also reads the `schedule` objects on that page (show name plus start and end times) and picks the show that contains "now."
 3. `AVPlayer` plays the HLS URL. The same player instance is shown in the popover preview and, when you open it, in the floating mini-player window.
 4. If playback fails or stalls, `ReconnectPolicy` waits 1s, 2s, 4s, … up to 30s, and tries again, re-resolving the URL in case it changed. After eight attempts it surfaces an error and stops.

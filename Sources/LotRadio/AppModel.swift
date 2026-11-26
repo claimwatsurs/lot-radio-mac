@@ -23,8 +23,6 @@ final class AppModel: ObservableObject {
     @Published var settings: AppSettings
     @Published var isMiniPlayerVisible = false
     @Published var schedule: [Show] = []
-    @Published var overrideDraft: String
-    @Published var overrideError: String?
 
     let player = AVPlayer()
     let logger: any EventLogging
@@ -42,7 +40,7 @@ final class AppModel: ObservableObject {
     private var timeControlCancellable: AnyCancellable?
     private var pathMonitor: NWPathMonitor?
     private var lastPathSatisfied: Bool?
-    private var userWantsPlayback = false
+    private var session = PlaybackSessionToken()
     private var didStart = false
     private var didShutdown = false
 
@@ -75,9 +73,13 @@ final class AppModel: ObservableObject {
         let loaded = store.load()
         self.settings = loaded
         self.volume = loaded.volume
-        self.overrideDraft = loaded.overrideStreamURL
         player.volume = Float(loaded.volume)
+        player.isMuted = loaded.isMuted
         player.automaticallyWaitsToMinimizeStalling = true
+    }
+
+    private var userWantsPlayback: Bool {
+        session.userWantsPlayback
     }
 
     func start() {
@@ -96,7 +98,7 @@ final class AppModel: ObservableObject {
     func shutdown() {
         guard !didShutdown else { return }
         didShutdown = true
-        userWantsPlayback = false
+        PlaybackSession.userDidPause(&session)
         scheduleTask?.cancel()
         scheduleTask = nil
         reconnectTask?.cancel()
@@ -113,30 +115,43 @@ final class AppModel: ObservableObject {
     }
 
     func togglePlayback() {
-        switch playbackState {
-        case .playing:
+        if isPlaying {
             pause()
-        case .paused, .idle, .failed:
-            Task { await play() }
-        case .connecting, .reconnecting:
-            break
+            return
         }
+        if playbackState == .paused, PlaybackSession.shouldResumeExistingItem(currentItemHealth) {
+            resumeCurrentItem()
+            return
+        }
+        Task { await play() }
     }
 
     func play() async {
+        let generation = PlaybackSession.userDidStart(&session)
+        await resolveAndStart(generation: generation)
+    }
+
+    /// Retune or reconnect without turning playback back on after a pause.
+    private func recoverPlayback() async {
+        let generation = session.generation
+        guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
+        await resolveAndStart(generation: generation)
+    }
+
+    private func resolveAndStart(generation: UInt) async {
         reconnectTask?.cancel()
         reconnectTask = nil
         stallTask?.cancel()
         stallTask = nil
         reconnectAttempt = 0
-        userWantsPlayback = true
+        guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         playbackState = .connecting
         logger.event("play.requested")
         let resolution = await resolver.resolve(
             override: settings.overrideStreamURL,
             preferAudioOnly: settings.preferAudioOnly
         )
-        guard userWantsPlayback else { return }
+        guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         resolved = resolution
         logger.event("stream.resolved", metadata: [
             "source": resolution.source.rawValue,
@@ -146,13 +161,13 @@ final class AppModel: ObservableObject {
             logger.error("stream.discovery", message: discoveryError)
         }
         attach(url: resolution.url)
-        player.volume = Float(volume)
+        applyOutput()
         player.play()
         NowPlayingBridge.shared.update()
     }
 
     func pause() {
-        userWantsPlayback = false
+        PlaybackSession.userDidPause(&session)
         reconnectTask?.cancel()
         reconnectTask = nil
         stallTask?.cancel()
@@ -163,47 +178,64 @@ final class AppModel: ObservableObject {
         NowPlayingBridge.shared.update()
     }
 
-    func setVolume(_ value: Double) {
-        volume = min(1, max(0, value))
-        player.volume = Float(volume)
-        var next = settings
-        next.volume = volume
-        settings = next
-        store.save(settings)
-    }
-
-    func applySettings() {
-        let trimmed = overrideDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !StreamURLValidation.isValid(trimmed) {
-            overrideError = "Enter a valid https stream address, or leave this blank to auto-discover."
+    /// Continue the current item. Does not rediscover the stream URL.
+    func resumeCurrentItem() {
+        guard PlaybackSession.shouldResumeExistingItem(currentItemHealth) else {
+            Task { await play() }
             return
         }
-        overrideError = nil
-        settings.overrideStreamURL = trimmed
-        store.save(settings)
-        logger.event("settings.saved", metadata: [
-            "hasOverride": String(settings.validatedOverride != nil),
-            "audioOnly": String(settings.preferAudioOnly),
-        ])
-        Task { await play() }
+        PlaybackSession.userDidStart(&session)
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        stallTask?.cancel()
+        stallTask = nil
+        applyOutput()
+        player.play()
+        playbackState = .playing
+        logger.event("play.resumed")
+        NowPlayingBridge.shared.update()
     }
 
-    func setPreferAudioOnly(_ value: Bool) {
-        let changed = settings.preferAudioOnly != value
-        settings.preferAudioOnly = value
+    func setVolume(_ value: Double) {
+        volume = VolumeControl.clamped(value)
+        var next = settings
+        next.volume = volume
+        if volume > 0 {
+            next.isMuted = false
+        }
+        settings = next
         store.save(settings)
-        guard changed else { return }
-        logger.event("settings.audioOnly", metadata: ["enabled": String(value)])
-        guard PlaybackRecovery.shouldApplyAudioOnlyImmediately(
-            userIntendedToPlay: userWantsPlayback,
-            phase: phase
-        ) else { return }
-        Task { await play() }
+        applyOutput()
     }
+
+    func adjustVolume(by delta: Double) {
+        setVolume(VolumeControl.adjusted(volume, by: delta))
+    }
+
+    func toggleMuted() {
+        var next = settings
+        next.isMuted.toggle()
+        settings = next
+        store.save(settings)
+        applyOutput()
+        logger.event("volume.mute", metadata: ["muted": String(settings.isMuted)])
+    }
+
+    private func applyOutput() {
+        player.volume = Float(volume)
+        player.isMuted = settings.isMuted
+    }
+
+    /// Called when the player is already visible and should be ordered front again.
+    var bringMiniPlayerForward: (() -> Void)?
 
     func showMiniPlayer() {
+        let alreadyVisible = isMiniPlayerVisible
         isMiniPlayerVisible = true
         logger.event("miniPlayer.open")
+        if alreadyVisible {
+            bringMiniPlayerForward?()
+        }
     }
 
     func hideMiniPlayer() {
@@ -274,6 +306,7 @@ final class AppModel: ObservableObject {
         @unknown default:
             break
         }
+        NowPlayingBridge.shared.update()
     }
 
     private func handleStall() {
@@ -334,6 +367,13 @@ final class AppModel: ObservableObject {
 
     private func scheduleReconnect() {
         guard userWantsPlayback else { return }
+        if PlaybackSession.shouldDeferReconnect(pathSatisfied: lastPathSatisfied) {
+            reconnectTask?.cancel()
+            reconnectTask = nil
+            playbackState = .reconnecting(attempt: reconnectAttempt)
+            logger.event("stream.reconnect.waitForPath")
+            return
+        }
         guard policy.shouldRetry(attempt: reconnectAttempt) else {
             playbackState = .failed("The live stream dropped and could not be restored.")
             logger.error("stream.reconnect.gaveUp", message: "Reached retry limit")
@@ -356,14 +396,19 @@ final class AppModel: ObservableObject {
     }
 
     private func resumeAfterFailure() async {
-        guard userWantsPlayback else { return }
+        let generation = session.generation
+        guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
+        if PlaybackSession.shouldDeferReconnect(pathSatisfied: lastPathSatisfied) {
+            scheduleReconnect()
+            return
+        }
         reconnectAttempt += 1
         let forceRefreshOverride = settings.overrideStreamURL
         let resolution = await resolver.resolve(
             override: forceRefreshOverride,
             preferAudioOnly: settings.preferAudioOnly
         )
-        guard userWantsPlayback else { return }
+        guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         resolved = resolution
         logger.event("stream.resolved", metadata: [
             "source": resolution.source.rawValue,
@@ -371,8 +416,9 @@ final class AppModel: ObservableObject {
             "reason": "reconnect",
         ])
         attach(url: resolution.url)
-        player.volume = Float(volume)
+        applyOutput()
         player.play()
+        NowPlayingBridge.shared.update()
     }
 
     private func refreshScheduleLoop() async {
@@ -422,6 +468,11 @@ final class AppModel: ObservableObject {
     private func handlePath(satisfied: Bool) {
         let previous = lastPathSatisfied
         lastPathSatisfied = satisfied
+        if !satisfied {
+            reconnectTask?.cancel()
+            reconnectTask = nil
+            return
+        }
         let becameSatisfied = satisfied && previous == false
         guard PlaybackRecovery.shouldRestartAfterNetworkReturns(
             becameSatisfied: becameSatisfied,
@@ -432,7 +483,21 @@ final class AppModel: ObservableObject {
         reconnectAttempt = 0
         reconnectTask?.cancel()
         reconnectTask = nil
-        Task { await play() }
+        Task { await recoverPlayback() }
+    }
+
+    private var currentItemHealth: StallRecovery.ItemHealth {
+        guard let item = player.currentItem else { return .gone }
+        switch item.status {
+        case .readyToPlay:
+            return .ready
+        case .failed:
+            return .failed
+        case .unknown:
+            return .unknown
+        @unknown default:
+            return .unknown
+        }
     }
 
     private func clearItemObservers() {

@@ -1,81 +1,145 @@
+import AppKit
 import SwiftUI
+
+@MainActor
+final class MiniPlayerChrome: ObservableObject {
+    @Published var pointerInside = false
+    @Published var adjustingVolume = false
+}
 
 struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var hovering = false
+    @EnvironmentObject private var chrome: MiniPlayerChrome
+
+    private var showControls: Bool {
+        chrome.pointerInside || chrome.adjustingVolume
+    }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Theme.background
-            if model.settings.preferAudioOnly {
-                VStack(spacing: 10) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 36, weight: .light))
-                        .foregroundStyle(Theme.accent)
-                    Text(model.nowPlaying?.title ?? "The Lot Radio")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                }
-            } else {
-                VideoSurface(player: model.player, gravity: .resizeAspect)
-            }
+        ZStack {
+            VideoSurface(player: model.player, gravity: .resizeAspect)
 
             VStack {
                 HStack {
-                    Text(model.nowPlaying?.title ?? "The Lot Radio")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
                     Spacer()
                     Button {
                         model.hideMiniPlayer()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(6)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
                             .background(.black.opacity(0.45), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .accessibilityLabel("Close mini player")
+                    .accessibilityLabel("Close")
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
+                .padding(10)
                 Spacer()
             }
-            .opacity(hovering ? 1 : 0.15)
+            .opacity(showControls ? 1 : 0)
+            .allowsHitTesting(showControls)
 
-            HStack(spacing: 14) {
-                Button(action: model.togglePlayback) {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(width: 28, height: 28)
+            VStack {
+                Spacer()
+                HStack(spacing: 10) {
+                    Button(action: model.togglePlayback) {
+                        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+
+                    Button(action: model.toggleMuted) {
+                        Image(systemName: model.settings.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
+
+                    Slider(
+                        value: Binding(
+                            get: { model.volume },
+                            set: { model.setVolume($0) }
+                        ),
+                        in: 0...1,
+                        onEditingChanged: { editing in
+                            chrome.adjustingVolume = editing
+                        }
+                    )
+                    .tint(Theme.accent)
+                    .accessibilityLabel("Volume")
+
+                    Text(model.nowPlaying?.title ?? "The Lot Radio")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.white)
-
-                Slider(value: Binding(
-                    get: { model.volume },
-                    set: { model.setVolume($0) }
-                ), in: 0...1)
-                .tint(Theme.accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.55)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial)
-            .opacity(hovering ? 1 : 0)
+            .opacity(showControls ? 1 : 0)
+            .allowsHitTesting(showControls)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-        .onHover { hovering = $0 }
-        .animation(.easeInOut(duration: 0.2), value: hovering)
-        .frame(minWidth: 280, minHeight: 158)
+        .animation(.easeInOut(duration: 0.2), value: showControls)
+    }
+}
+
+/// Full-window tracking so controls stay up while the pointer is over the video or the overlay.
+final class MiniPlayerTrackingView: NSView {
+    var onHover: ((Bool) -> Void)?
+    let hosted: NSView
+
+    init(hosted: NSView) {
+        self.hosted = hosted
+        super.init(frame: hosted.frame)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+        layer?.cornerRadius = 12
+        layer?.masksToBounds = true
+        hosted.frame = bounds
+        hosted.autoresizingMask = [.width, .height]
+        addSubview(hosted)
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override func layout() {
+        super.layout()
+        hosted.frame = bounds
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas {
+            removeTrackingArea(area)
+        }
+        addTrackingArea(NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        onHover?(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onHover?(false)
     }
 }

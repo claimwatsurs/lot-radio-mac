@@ -1,11 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// Always-on-top, draggable, resizable floating video panel.
+/// Always-on-top, draggable, resizable floating video panel. Borderless, 16:9, no traffic lights.
 @MainActor
 final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
+    static let frameDefaultsKey = "LotRadio.miniPlayerFrame"
+    static let aspect = NSSize(width: 16, height: 9)
+
     private var panel: NSPanel?
     private weak var model: AppModel?
+    private let defaults: UserDefaults
+    private let chrome = MiniPlayerChrome()
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 
     func attach(model: AppModel) {
         self.model = model
@@ -16,26 +25,46 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             show()
         } else {
             panel?.orderOut(nil)
+            model?.logger.event("miniPlayer.hide")
         }
     }
 
     private func show() {
+        NSApp.activate(ignoringOtherApps: true)
         if panel == nil {
             panel = makePanel()
         }
-        panel?.makeKeyAndOrderFront(nil)
-        panel?.orderFrontRegardless()
-        NSApp.activate(ignoringOtherApps: true)
+        guard let panel else {
+            model?.logger.event("miniPlayer.failed", metadata: ["reason": "panel was not created"])
+            return
+        }
+        if panel.contentView == nil {
+            installContent(on: panel)
+        }
+        stripSystemButtons(panel)
+        panel.level = .floating
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        restoreFrame(on: panel)
+        panel.orderFrontRegardless()
+        panel.makeKeyAndOrderFront(nil)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        model?.logger.event("miniPlayer.shown", metadata: [
+            "visible": String(panel.isVisible),
+            "width": String(Int(panel.frame.width)),
+            "height": String(Int(panel.frame.height)),
+        ])
     }
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 236),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel, .utilityWindow],
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 270),
+            styleMask: [.borderless, .nonactivatingPanel, .resizable],
             backing: .buffered,
             defer: false
         )
-        panel.title = "Lot Radio"
+        panel.identifier = NSUserInterfaceItemIdentifier("lot-radio-mini")
+        panel.title = ""
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
@@ -45,28 +74,85 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
-        panel.minSize = NSSize(width: 280, height: 158)
+        panel.contentAspectRatio = Self.aspect
+        panel.minSize = NSSize(width: 320, height: 180)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        panel.standardWindowButton(.zoomButton)?.isHidden = true
+        panel.isReleasedWhenClosed = false
         panel.delegate = self
-        if let model {
-            let view = MiniPlayerView()
-                .environmentObject(model)
-            let hosting = NSHostingView(rootView: view)
-            hosting.wantsLayer = true
-            hosting.layer?.cornerRadius = 16
-            hosting.layer?.masksToBounds = true
-            panel.contentView = hosting
-        }
-        if let screen = NSScreen.main?.visibleFrame {
-            let origin = NSPoint(x: screen.maxX - 440, y: screen.maxY - 280)
-            panel.setFrameOrigin(origin)
-        }
+        stripSystemButtons(panel)
+        installContent(on: panel)
         return panel
     }
 
+    private func installContent(on panel: NSPanel) {
+        guard let model else { return }
+        let view = MiniPlayerView()
+            .environmentObject(model)
+            .environmentObject(chrome)
+        let hosting = NSHostingView(rootView: view)
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        let tracker = MiniPlayerTrackingView(hosted: hosting)
+        tracker.onHover = { [weak self] inside in
+            Task { @MainActor in
+                self?.chrome.pointerInside = inside
+            }
+        }
+        panel.contentView = tracker
+        stripSystemButtons(panel)
+    }
+
+    private func stripSystemButtons(_ panel: NSPanel) {
+        for kind: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = panel.standardWindowButton(kind) else { continue }
+            button.isHidden = true
+            button.removeFromSuperview()
+        }
+    }
+
+    private func restoreFrame(on panel: NSPanel) {
+        guard let raw = defaults.string(forKey: Self.frameDefaultsKey) else {
+            placeDefault(panel)
+            return
+        }
+        let parts = raw.split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 4 else {
+            placeDefault(panel)
+            return
+        }
+        let frame = NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
+        let visible = NSScreen.screens.contains { $0.visibleFrame.intersects(frame) }
+        if visible, frame.width >= 320, frame.height >= 180 {
+            panel.setFrame(frame, display: false)
+        } else {
+            placeDefault(panel)
+        }
+    }
+
+    private func placeDefault(_ panel: NSPanel) {
+        guard let screen = NSScreen.main?.visibleFrame else { return }
+        let size = panel.frame.size
+        let origin = NSPoint(x: screen.maxX - size.width - 24, y: screen.maxY - size.height - 48)
+        panel.setFrameOrigin(origin)
+    }
+
+    private func saveFrame() {
+        guard let panel else { return }
+        let frame = panel.frame
+        let raw = "\(frame.origin.x),\(frame.origin.y),\(frame.size.width),\(frame.size.height)"
+        defaults.set(raw, forKey: Self.frameDefaultsKey)
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        saveFrame()
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        saveFrame()
+    }
+
     func windowWillClose(_ notification: Notification) {
+        saveFrame()
         model?.hideMiniPlayer()
     }
 }

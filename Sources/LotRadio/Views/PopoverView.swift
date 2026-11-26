@@ -4,7 +4,6 @@ import AppKit
 
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.openSettings) private var openSettings
     @State private var pulse = false
 
     var body: some View {
@@ -18,6 +17,15 @@ struct PopoverView: View {
         .frame(width: 320)
         .background(Theme.background)
         .preferredColorScheme(.dark)
+        .focusable()
+        .onKeyPress(.upArrow) {
+            model.adjustVolume(by: 0.1)
+            return .handled
+        }
+        .onKeyPress(.downArrow) {
+            model.adjustVolume(by: -0.1)
+            return .handled
+        }
     }
 
     private var header: some View {
@@ -72,15 +80,40 @@ struct PopoverView: View {
                         .foregroundStyle(Theme.muted)
                 }
             } else {
-                VideoSurface(player: model.player, gravity: .resizeAspectFill)
+                VideoSurface(player: model.player, gravity: .resizeAspect)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
-        .frame(height: 168)
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .frame(maxWidth: .infinity)
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Color.white.opacity(0.08), lineWidth: 1)
         )
+        .overlay(alignment: .topTrailing) {
+            Button(action: popOutToMiniPlayer) {
+                Image(systemName: "pip.enter")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(.black.opacity(0.55), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel("Open mini player")
+            .help("Open the floating video player")
+        }
+        .onTapGesture(count: 2) {
+            popOutToMiniPlayer()
+        }
+    }
+
+    private func popOutToMiniPlayer() {
+        model.showMiniPlayer()
+        model.logger.event("miniPlayer.popOut")
+        DispatchQueue.main.async {
+            MenuBarExtraDismissal.close()
+        }
     }
 
     private var controls: some View {
@@ -100,17 +133,24 @@ struct PopoverView: View {
             .frame(maxWidth: .infinity)
 
             HStack(spacing: 8) {
-                Image(systemName: "speaker.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.muted)
+                Button(action: model.toggleMuted) {
+                    Image(systemName: model.settings.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
+                .keyboardShortcut("m", modifiers: [])
                 Slider(value: Binding(
                     get: { model.volume },
                     set: { model.setVolume($0) }
                 ), in: 0...1)
                 .tint(Theme.accent)
-                Image(systemName: "speaker.wave.2.fill")
-                    .font(.system(size: 11))
+                .accessibilityLabel("Volume")
+                Text("\(Int((model.volume * 100).rounded()))%")
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.muted)
+                    .frame(width: 36, alignment: .trailing)
             }
         }
     }
@@ -128,16 +168,6 @@ struct PopoverView: View {
             .foregroundStyle(Theme.accent)
 
             Spacer()
-
-            Button {
-                openSettings()
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 13, weight: .medium))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.muted)
-            .accessibilityLabel("Settings")
 
             Button {
                 NSWorkspace.shared.open(LotRadioCoreLink.site)

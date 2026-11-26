@@ -5,13 +5,25 @@ public struct AppSettings: Equatable, Sendable {
     public var overrideStreamURL: String
     public var volume: Double
     public var preferAudioOnly: Bool
+    public var isMuted: Bool
 
-    public static let `default` = AppSettings(overrideStreamURL: "", volume: 0.85, preferAudioOnly: false)
+    public static let `default` = AppSettings(
+        overrideStreamURL: "",
+        volume: 0.85,
+        preferAudioOnly: false,
+        isMuted: false
+    )
 
-    public init(overrideStreamURL: String = "", volume: Double = 0.85, preferAudioOnly: Bool = false) {
+    public init(
+        overrideStreamURL: String = "",
+        volume: Double = 0.85,
+        preferAudioOnly: Bool = false,
+        isMuted: Bool = false
+    ) {
         self.overrideStreamURL = overrideStreamURL
-        self.volume = min(1, max(0, volume))
+        self.volume = VolumeControl.clamped(volume)
         self.preferAudioOnly = preferAudioOnly
+        self.isMuted = isMuted
     }
 
     public var validatedOverride: URL? {
@@ -28,6 +40,7 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public static let overrideKey = "LotRadio.overrideStreamURL"
     public static let volumeKey = "LotRadio.volume"
     public static let audioOnlyKey = "LotRadio.preferAudioOnly"
+    public static let mutedKey = "LotRadio.isMuted"
 
     private let defaults: UserDefaults
 
@@ -45,7 +58,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         return AppSettings(
             overrideStreamURL: defaults.string(forKey: Self.overrideKey) ?? "",
             volume: volume,
-            preferAudioOnly: defaults.bool(forKey: Self.audioOnlyKey)
+            preferAudioOnly: defaults.bool(forKey: Self.audioOnlyKey),
+            isMuted: defaults.bool(forKey: Self.mutedKey)
         )
     }
 
@@ -58,5 +72,6 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         }
         defaults.set(settings.volume, forKey: Self.volumeKey)
         defaults.set(settings.preferAudioOnly, forKey: Self.audioOnlyKey)
+        defaults.set(settings.isMuted, forKey: Self.mutedKey)
     }
 }

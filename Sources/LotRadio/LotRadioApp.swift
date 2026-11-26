@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 @main
@@ -14,6 +15,10 @@ struct LotRadioApp: App {
                     model.start()
                     appDelegate.attach(model: model)
                     appDelegate.miniPanel.attach(model: model)
+                    model.bringMiniPlayerForward = { [weak appDelegate] in
+                        appDelegate?.miniPanel.attach(model: model)
+                        appDelegate?.miniPanel.setVisible(true)
+                    }
                 }
         } label: {
             MenuBarLabel(isPlaying: model.isPlaying)
@@ -26,11 +31,6 @@ struct LotRadioApp: App {
         .onChange(of: model.isMiniPlayerVisible) { _, visible in
             appDelegate.miniPanel.attach(model: model)
             appDelegate.miniPanel.setVisible(visible)
-        }
-
-        Settings {
-            SettingsView()
-                .environmentObject(model)
         }
     }
 }
@@ -45,9 +45,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
     }
 
+    private var statusClickMonitor: Any?
+    private var hotKeyRef: EventHotKeyRef?
+    private var hotKeyHandler: EventHandlerRef?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         installQuitMenu()
+        installStatusItemClickMonitor()
+        installMiniPlayerHotKey()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -63,6 +69,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
+    /// Right-click or Option-click on the menu-bar icon toggles the mini player and does not open the popover.
+    func installStatusItemClickMonitor() {
+        statusClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self else { return event }
+            guard self.eventHitsStatusItem(event) else { return event }
+            let option = event.modifierFlags.contains(.option)
+            let right = event.type == .rightMouseDown
+            if right || option {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self.toggleMiniPlayerFromShortcut()
+                    }
+                }
+                return nil
+            }
+            return event
+        }
+    }
+
+    private func eventHitsStatusItem(_ event: NSEvent) -> Bool {
+        guard let window = event.window else { return false }
+        if window.frame.height > 48 { return false }
+        let location = event.locationInWindow
+        let hit = window.contentView?.hitTest(location)
+        if hit is NSStatusBarButton || window.contentView is NSStatusBarButton {
+            return true
+        }
+        let typeName = String(describing: type(of: window))
+        return typeName.contains("Status")
+    }
+
+    func toggleMiniPlayerFromShortcut() {
+        guard let model else { return }
+        if model.isMiniPlayerVisible {
+            model.hideMiniPlayer()
+            model.logger.event("miniPlayer.shortcut", metadata: ["visible": "false"])
+        } else {
+            model.showMiniPlayer()
+            model.logger.event("miniPlayer.shortcut", metadata: ["visible": "true"])
+        }
+    }
+
+    func installMiniPlayerHotKey() {
+        var spec = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+        let userData = Unmanaged.passUnretained(self).toOpaque()
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            lotRadioMiniPlayerHotKey,
+            1,
+            &spec,
+            userData,
+            &hotKeyHandler
+        )
+        let hotKeyID = EventHotKeyID(signature: OSType(0x4C6F7452), id: 1)
+        RegisterEventHotKey(
+            UInt32(kVK_ANSI_L),
+            UInt32(cmdKey | shiftKey),
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+    }
+
     private func installQuitMenu() {
         let quit = NSMenuItem(title: "Quit Lot Radio", action: #selector(quit(_:)), keyEquivalent: "q")
         quit.keyEquivalentModifierMask = [.command]
@@ -71,8 +144,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(quit)
         let appItem = NSMenuItem()
         appItem.submenu = appMenu
+        let mini = NSMenuItem(title: "Mini Player", action: #selector(toggleMiniFromMenu(_:)), keyEquivalent: "")
+        mini.target = self
+        appMenu.addItem(mini)
         let main = NSMenu()
         main.addItem(appItem)
         NSApp.mainMenu = main
+    }
+
+    @objc func toggleMiniFromMenu(_ sender: Any?) {
+        toggleMiniPlayerFromShortcut()
+    }
+}
+
+private func lotRadioMiniPlayerHotKey(
+    _ nextHandler: EventHandlerCallRef?,
+    _ event: EventRef?,
+    _ userData: UnsafeMutableRawPointer?
+) -> OSStatus {
+    guard let userData else { return noErr }
+    let delegate = Unmanaged<AppDelegate>.fromOpaque(userData).takeUnretainedValue()
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            delegate.toggleMiniPlayerFromShortcut()
+        }
+    }
+    return noErr
+}
+
+enum MenuBarExtraDismissal {
+    /// Hides the menu-bar popover window after the floating player is opened.
+    static func close() {
+        for window in NSApp.windows where window.isVisible {
+            if window.identifier?.rawValue == "lot-radio-mini" { continue }
+            if window.frame.height < 48 { continue }
+            window.orderOut(nil)
+        }
     }
 }

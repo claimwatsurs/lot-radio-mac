@@ -43,5 +43,25 @@ final class AppSettingsTests: XCTestCase {
     func testVolumeIsClamped() {
         XCTAssertEqual(AppSettings(volume: 1.8).volume, 1)
         XCTAssertEqual(AppSettings(volume: -0.2).volume, 0)
+        XCTAssertEqual(VolumeControl.adjusted(0.95, by: 0.1), 1)
+        XCTAssertEqual(VolumeControl.adjusted(0.05, by: -0.1), 0)
+    }
+
+    func testMuteAndVolumePersist() {
+        let suite = "LotRadioTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let store = UserDefaultsSettingsStore(defaults: defaults)
+        XCTAssertFalse(store.load().isMuted)
+        XCTAssertFalse(store.load().preferAudioOnly)
+
+        var saved = AppSettings.default
+        saved.volume = 0.25
+        saved.isMuted = true
+        store.save(saved)
+        let loaded = store.load()
+        XCTAssertEqual(loaded.volume, 0.25)
+        XCTAssertTrue(loaded.isMuted)
+        defaults.removePersistentDomain(forName: suite)
     }
 }

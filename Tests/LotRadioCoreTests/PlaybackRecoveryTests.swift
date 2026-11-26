@@ -89,4 +89,32 @@ final class PlaybackRecoveryTests: XCTestCase {
             .ignore
         )
     }
+
+    func testPauseInvalidatesAQueuedRecovery() {
+        var token = PlaybackSessionToken()
+        let generation = PlaybackSession.userDidStart(&token)
+        XCTAssertTrue(PlaybackSession.recoveryMayApply(startedGeneration: generation, token: token))
+        PlaybackSession.userDidPause(&token)
+        XCTAssertFalse(token.userWantsPlayback)
+        XCTAssertFalse(PlaybackSession.recoveryMayApply(startedGeneration: generation, token: token))
+        XCTAssertNotEqual(token.generation, generation)
+    }
+
+    func testRecoveryDoesNotTurnPlaybackBackOn() {
+        var token = PlaybackSessionToken()
+        XCTAssertFalse(PlaybackSession.recoveryMayApply(startedGeneration: token.generation, token: token))
+    }
+
+    func testOfflineWaitDoesNotCountAsARetry() {
+        XCTAssertTrue(PlaybackSession.shouldDeferReconnect(pathSatisfied: false))
+        XCTAssertFalse(PlaybackSession.shouldDeferReconnect(pathSatisfied: true))
+        XCTAssertFalse(PlaybackSession.shouldDeferReconnect(pathSatisfied: nil))
+    }
+
+    func testUnpauseKeepsAUsableItem() {
+        XCTAssertTrue(PlaybackSession.shouldResumeExistingItem(.ready))
+        XCTAssertTrue(PlaybackSession.shouldResumeExistingItem(.unknown))
+        XCTAssertFalse(PlaybackSession.shouldResumeExistingItem(.failed))
+        XCTAssertFalse(PlaybackSession.shouldResumeExistingItem(.gone))
+    }
 }

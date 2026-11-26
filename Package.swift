@@ -24,6 +24,7 @@ let package = Package(
                 .linkedFramework("AVKit"),
                 .linkedFramework("MediaPlayer"),
                 .linkedFramework("Network"),
+                .linkedFramework("Carbon"),
                 .linkedFramework("Combine"),
             ]
         ),

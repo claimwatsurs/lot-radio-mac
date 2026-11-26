@@ -34,6 +34,15 @@ jobs:
       - name: Package unsigned app
         run: bash Scripts/package-app.sh
 
+      - name: Verify universal binary
+        run: |
+          unzip -q dist/LotRadio.zip -d /tmp/lotradio-lipo
+          info="$(lipo -info /tmp/lotradio-lipo/LotRadio.app/Contents/MacOS/LotRadio)"
+          echo "$info"
+          echo "$info" | grep -q arm64
+          echo "$info" | grep -q x86_64
+          echo "$info" | grep -q "are:"
+
       - name: Upload unsigned app zip
         uses: actions/upload-artifact@v4
         with:

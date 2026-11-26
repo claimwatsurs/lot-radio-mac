@@ -18,28 +18,18 @@ RES_DIR="$APP/Contents/Resources"
 rm -rf "$DIST"
 mkdir -p "$BIN_DIR" "$RES_DIR"
 
-echo "==> Building LotRadio (release)"
-ARCH_ARGS=()
-if swift build --help 2>/dev/null | grep -q -- "--arch"; then
-  ARCH_ARGS=(--arch arm64 --arch x86_64)
-fi
-
-if ! swift build -c release "${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"}" --product LotRadio; then
-  echo "Universal build failed; falling back to the runner's native architecture." >&2
-  swift build -c release --product LotRadio
-fi
-
-BIN="$(swift build -c release --show-bin-path "${ARCH_ARGS[@]+"${ARCH_ARGS[@]}"}" 2>/dev/null || true)/LotRadio"
-if [[ ! -x "$BIN" ]]; then
-  BIN="$(swift build -c release --show-bin-path)/LotRadio"
-fi
-if [[ ! -x "$BIN" ]]; then
-  echo "Could not find the LotRadio executable after build." >&2
-  exit 1
-fi
-
-cp "$BIN" "$BIN_DIR/LotRadio"
+echo "==> Building universal LotRadio (arm64 + x86_64)"
+swift build -c release --triple arm64-apple-macosx14.0 --product LotRadio
+swift build -c release --triple x86_64-apple-macosx14.0 --product LotRadio
+ARM="$(swift build -c release --triple arm64-apple-macosx14.0 --show-bin-path)/LotRadio"
+X64="$(swift build -c release --triple x86_64-apple-macosx14.0 --show-bin-path)/LotRadio"
+lipo -create "$ARM" "$X64" -output "$BIN_DIR/LotRadio"
 chmod +x "$BIN_DIR/LotRadio"
+LIPO_INFO="$(lipo -info "$BIN_DIR/LotRadio")"
+echo "$LIPO_INFO"
+echo "$LIPO_INFO" | grep -q arm64
+echo "$LIPO_INFO" | grep -q x86_64
+echo "$LIPO_INFO" | grep -q "are:"
 cp "$ROOT/Scripts/Info.plist" "$APP/Contents/Info.plist"
 
 # Icons: generate .icns when iconutil is available.
