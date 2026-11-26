@@ -32,6 +32,15 @@ final class SpotifyAndScheduleTests: XCTestCase {
         )
         XCTAssertEqual(page?.absoluteString, "https://www.thelotradio.com/shows/bright-patterns")
         XCTAssertNil(MediaSearch.showPage(in: "https://www.thelotradio.com/", fields: []))
+        XCTAssertNil(MediaSearch.showPage(in: nil, fields: ["http://www.thelotradio.com/shows/night"]))
+        XCTAssertNil(MediaSearch.showPage(in: "http://www.thelotradio.com/shows/nope", fields: []))
+        XCTAssertEqual(
+            MediaSearch.showPage(
+                in: nil,
+                fields: ["http://www.thelotradio.com/shows/nope", "https://www.thelotradio.com/shows/yes"]
+            )?.absoluteString,
+            "https://www.thelotradio.com/shows/yes"
+        )
         XCTAssertEqual(
             MediaSearch.shareMessage(showTitle: "Night Shift", artists: ["Nicola Cruz", "Cosmic JD"]),
             "Nicola Cruz, Cosmic JD — Night Shift on The Lot Radio"

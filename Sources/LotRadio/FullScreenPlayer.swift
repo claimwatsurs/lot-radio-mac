@@ -10,18 +10,23 @@ final class FullScreenPlayerController: NSObject {
 
     private var window: NSWindow?
     private var escapeMonitor: Any?
+    private var savedPresentation: NSApplication.PresentationOptions?
+    private weak var hiddenMini: NSWindow?
 
-    func toggle(player: AVPlayer, onTogglePlayback: @escaping () -> Void) {
+    func toggle(player: AVPlayer, onTogglePlayback: @escaping () -> Void, screen: NSScreen? = nil) {
         if window?.isVisible == true {
             exitFullScreen()
         } else {
-            enter(player: player, onTogglePlayback: onTogglePlayback)
+            enter(player: player, onTogglePlayback: onTogglePlayback, screen: screen)
         }
     }
 
-    func enter(player: AVPlayer, onTogglePlayback: @escaping () -> Void) {
-        let screen = NSScreen.main ?? NSScreen.screens.first
-        let frame = screen?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
+    func enter(player: AVPlayer, onTogglePlayback: @escaping () -> Void, screen: NSScreen? = nil) {
+        let display = screen
+            ?? NSApp.keyWindow?.screen
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        let frame = display?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
         let window = NSWindow(
             contentRect: frame,
             styleMask: [.borderless],
@@ -29,10 +34,12 @@ final class FullScreenPlayerController: NSObject {
             defer: false
         )
         window.identifier = NSUserInterfaceItemIdentifier("lot-radio-fullscreen")
-        window.level = .floating
+        window.level = .screenSaver
         window.backgroundColor = .black
         window.isOpaque = true
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.title = ""
         window.isReleasedWhenClosed = false
         let host = NSHostingView(rootView: FullScreenVideo(player: player, onTogglePlayback: onTogglePlayback) { [weak self] in
@@ -40,15 +47,18 @@ final class FullScreenPlayerController: NSObject {
         })
         window.contentView = host
         window.setFrame(frame, display: true)
+        hideMiniPlayerWhileFullScreen()
+        savedPresentation = NSApp.presentationOptions
+        NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         self.window = window
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 {
-                self?.exitFullScreen()
-                return nil
+            guard event.keyCode == 53, let window = self?.window, window.isKeyWindow, event.window === window else {
+                return event
             }
-            return event
+            self?.exitFullScreen()
+            return nil
         }
     }
 
@@ -57,8 +67,24 @@ final class FullScreenPlayerController: NSObject {
             NSEvent.removeMonitor(escapeMonitor)
             self.escapeMonitor = nil
         }
+        if let savedPresentation {
+            NSApp.presentationOptions = savedPresentation
+            self.savedPresentation = nil
+        }
         window?.orderOut(nil)
         window = nil
+        if let hiddenMini {
+            hiddenMini.orderFrontRegardless()
+            self.hiddenMini = nil
+        }
+    }
+
+    private func hideMiniPlayerWhileFullScreen() {
+        guard let mini = NSApp.windows.first(where: { $0.identifier?.rawValue == "lot-radio-mini" && $0.isVisible }) else {
+            return
+        }
+        hiddenMini = mini
+        mini.orderOut(nil)
     }
 }
 

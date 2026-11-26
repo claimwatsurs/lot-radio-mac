@@ -33,10 +33,20 @@ private struct ReleaseScreenshotKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct RevealedLinkNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
 extension EnvironmentValues {
     /// ImageRenderer cannot draw AppKit menus, sliders, or player layers. Screenshots use SwiftUI stand-ins.
     var releaseScreenshot: Bool {
         get { self[ReleaseScreenshotKey.self] }
         set { self[ReleaseScreenshotKey.self] = newValue }
+    }
+
+    /// When set, that name's share button is drawn as if the row were hovered.
+    var revealedLinkName: String? {
+        get { self[RevealedLinkNameKey.self] }
+        set { self[RevealedLinkNameKey.self] = newValue }
     }
 }

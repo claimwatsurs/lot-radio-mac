@@ -94,12 +94,34 @@ struct ShareWell: NSViewRepresentable {
 }
 
 enum SharePresenter {
-    static func present(message: String) {
+    static func present(message: String, log: ((String) -> Void)? = nil) {
         let picker = NSSharingServicePicker(items: [message as NSString, LotRadioDefaults.siteURL as NSURL])
         picker.delegate = LotSharePickerDelegate.shared
-        guard let view = NSApp.keyWindow?.contentView ?? NSApp.mainWindow?.contentView else { return }
-        let rect = NSRect(x: view.bounds.midX - 1, y: view.bounds.midY, width: 2, height: 2)
-        picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
+        if let view = NSApp.keyWindow?.contentView ?? NSApp.mainWindow?.contentView {
+            let rect = NSRect(x: view.bounds.midX - 1, y: view.bounds.midY, width: 2, height: 2)
+            picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
+            return
+        }
+        if let anchor = statusItemAnchor() {
+            log?("No key window. Anchored the share menu to the menu bar.")
+            picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+            return
+        }
+        copyStationLink()
+        log?("No window to anchor the share menu. Copied the station link.")
+    }
+
+    private static func statusItemAnchor() -> NSView? {
+        for window in NSApp.windows where window.frame.height > 0 && window.frame.height <= 48 {
+            if let button = window.contentView as? NSStatusBarButton { return button }
+            if let button = window.contentView?.subviews.first(where: { $0 is NSStatusBarButton }) {
+                return button
+            }
+            if String(describing: type(of: window)).contains("Status"), let content = window.contentView {
+                return content
+            }
+        }
+        return nil
     }
 
     static func copyStationLink() {
@@ -136,109 +158,66 @@ enum SpotifyOpener {
     }
 }
 
-struct SpotifyGlyph: View {
-    var body: some View {
-        ZStack {
-            Circle().fill(Color(red: 0.11, green: 0.73, blue: 0.33))
-            VStack(spacing: 1.2) {
-                Capsule().frame(width: 7, height: 1.2)
-                Capsule().frame(width: 6, height: 1.2)
-                Capsule().frame(width: 5, height: 1.2)
-            }
-            .foregroundStyle(.black)
-        }
-        .accessibilityLabel("Find on Spotify")
-    }
-}
-
-struct SpotifyFindButton: View {
+/// One share button per name. The slot stays put so hovering does not move the text.
+struct NameShareButton: View {
     enum Kind { case artist, genre }
     var kind: Kind
-    var query: String
+    var name: String
     var showTitle: String?
     var showPage: URL?
+    var tint: Color = Theme.muted
+    var visible: Bool
 
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(action: openSpotify) {
-                SpotifyGlyph()
-                    .frame(width: 12, height: 12)
-            }
-            .buttonStyle(.plain)
-            .help("Find on Spotify")
-            DiscoveryLinksMenu(kind: kind, query: query, showTitle: showTitle, showPage: showPage)
-        }
-        .contextMenu {
-            Button("Find on Spotify", action: openSpotify)
-            Button("Search YouTube") { openWeb(MediaSearch.youtube(query: MediaSearch.contextualQuery(name: query, showTitle: showTitle))) }
-            Button("Search SoundCloud") { openWeb(MediaSearch.soundcloud(query: query)) }
-            if let showPage {
-                Button("Open show page") { openWeb(showPage) }
-            }
-        }
-    }
-
-    private func openSpotify() {
-        switch kind {
-        case .artist: SpotifyOpener.openArtist(query)
-        case .genre: SpotifyOpener.openGenre(query)
-        }
-    }
-
-    private func openWeb(_ url: URL) {
-        NSWorkspace.shared.open(url)
-    }
-}
-
-struct DiscoveryLinksMenu: View {
-    var kind: SpotifyFindButton.Kind
-    var query: String
-    var showTitle: String?
-    var showPage: URL?
     @Environment(\.releaseScreenshot) private var releaseScreenshot
 
     var body: some View {
-        if releaseScreenshot {
-            menuLabel
-        } else {
-            menu
-        }
-    }
-
-    private var menu: some View {
-        Menu {
-            Button("Spotify search") { openSpotify() }
-            Button("YouTube search") {
-                NSWorkspace.shared.open(MediaSearch.youtube(query: MediaSearch.contextualQuery(name: query, showTitle: showTitle)))
-            }
-            Button("SoundCloud search") {
-                NSWorkspace.shared.open(MediaSearch.soundcloud(query: query))
-            }
-            if let showPage {
-                Button("Show page on thelotradio.com") {
-                    NSWorkspace.shared.open(showPage)
+        Group {
+            if releaseScreenshot {
+                icon
+            } else {
+                Menu {
+                    Button("Spotify", action: openSpotify)
+                    Button("YouTube") {
+                        let query = MediaSearch.contextualQuery(name: name, showTitle: showTitle)
+                        NSWorkspace.shared.open(MediaSearch.youtube(query: query))
+                    }
+                    Button("SoundCloud") {
+                        NSWorkspace.shared.open(MediaSearch.soundcloud(query: name))
+                    }
+                    if let showPage {
+                        Button("Lot Radio show page") {
+                            NSWorkspace.shared.open(showPage)
+                        }
+                    }
+                    Divider()
+                    Button("Copy name") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(name, forType: .string)
+                    }
+                } label: {
+                    icon
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
-        } label: {
-            menuLabel
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("Links")
+        .frame(width: 14, height: 14)
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .accessibilityLabel("Links for \(name)")
     }
 
-    private var menuLabel: some View {
-        Image(systemName: "link")
+    private var icon: some View {
+        Image(systemName: "square.and.arrow.up")
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Theme.muted)
-            .accessibilityLabel("Links")
+            .foregroundStyle(tint)
     }
 
     private func openSpotify() {
         switch kind {
-        case .artist: SpotifyOpener.openArtist(query)
-        case .genre: SpotifyOpener.openGenre(query)
+        case .artist: SpotifyOpener.openArtist(name)
+        case .genre: SpotifyOpener.openGenre(name)
         }
     }
 }
@@ -247,19 +226,54 @@ struct ArtistLine: View {
     var artists: [String]
     var showTitle: String? = nil
     var showPage: URL? = nil
+    var font: Font = .system(size: 12, weight: .medium)
+    var color: Color = Theme.text
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(artists, id: \.self) { artist in
-                HStack(spacing: 6) {
-                    Text(artist)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    SpotifyFindButton(kind: .artist, query: artist, showTitle: showTitle, showPage: showPage)
-                }
+                NameRow(
+                    name: artist,
+                    kind: .artist,
+                    showTitle: showTitle,
+                    showPage: showPage,
+                    font: font,
+                    color: color
+                )
             }
         }
+    }
+}
+
+private struct NameRow: View {
+    var name: String
+    var kind: NameShareButton.Kind
+    var showTitle: String?
+    var showPage: URL?
+    var font: Font
+    var color: Color
+    @State private var hovering = false
+    @Environment(\.revealedLinkName) private var revealedLinkName
+
+    private var showButton: Bool { hovering || revealedLinkName == name }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(name)
+                .font(font)
+                .foregroundStyle(color)
+                .lineLimit(1)
+            NameShareButton(
+                kind: kind,
+                name: name,
+                showTitle: showTitle,
+                showPage: showPage,
+                tint: color.opacity(0.7),
+                visible: showButton
+            )
+        }
+        .onHover { hovering = $0 }
+        .animation(.easeInOut(duration: 0.15), value: showButton)
     }
 }
 
@@ -285,20 +299,41 @@ struct GenrePills: View {
     private var pills: some View {
         HStack(spacing: 6) {
             ForEach(genres, id: \.self) { genre in
-                HStack(spacing: 4) {
-                    Text(genre)
-                        .font(.system(size: 10, weight: .semibold))
-                    SpotifyFindButton(kind: .genre, query: genre, showTitle: showTitle, showPage: showPage)
-                }
-                .foregroundStyle(accent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(accent.opacity(0.16), in: Capsule())
-                .contextMenu {
-                    Button("Find on Spotify") { SpotifyOpener.openGenre(genre) }
-                }
+                GenrePill(genre: genre, accent: accent, showTitle: showTitle, showPage: showPage)
             }
         }
+    }
+}
+
+private struct GenrePill: View {
+    var genre: String
+    var accent: Color
+    var showTitle: String?
+    var showPage: URL?
+    @State private var hovering = false
+    @Environment(\.revealedLinkName) private var revealedLinkName
+
+    private var showButton: Bool { hovering || revealedLinkName == genre }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(genre)
+                .font(.system(size: 10, weight: .semibold))
+            NameShareButton(
+                kind: .genre,
+                name: genre,
+                showTitle: showTitle,
+                showPage: showPage,
+                tint: accent,
+                visible: showButton
+            )
+        }
+        .foregroundStyle(accent)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(accent.opacity(0.16), in: Capsule())
+        .onHover { hovering = $0 }
+        .animation(.easeInOut(duration: 0.15), value: showButton)
     }
 }
 

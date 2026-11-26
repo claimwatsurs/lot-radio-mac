@@ -44,24 +44,6 @@ final class PlaybackRecoveryTests: XCTestCase {
         )
     }
 
-    func testAudioOnlyAppliesImmediatelyOnlyWhileTheSessionIsActive() {
-        XCTAssertTrue(
-            PlaybackRecovery.shouldApplyAudioOnlyImmediately(userIntendedToPlay: true, phase: .playing)
-        )
-        XCTAssertTrue(
-            PlaybackRecovery.shouldApplyAudioOnlyImmediately(userIntendedToPlay: true, phase: .connecting)
-        )
-        XCTAssertTrue(
-            PlaybackRecovery.shouldApplyAudioOnlyImmediately(userIntendedToPlay: true, phase: .reconnecting)
-        )
-        XCTAssertFalse(
-            PlaybackRecovery.shouldApplyAudioOnlyImmediately(userIntendedToPlay: true, phase: .paused)
-        )
-        XCTAssertFalse(
-            PlaybackRecovery.shouldApplyAudioOnlyImmediately(userIntendedToPlay: false, phase: .playing)
-        )
-    }
-
     func testStallGraceResumesALiveItemAndReconnectsAFailedOne() {
         XCTAssertEqual(StallRecovery.graceInterval, 5)
         XCTAssertEqual(

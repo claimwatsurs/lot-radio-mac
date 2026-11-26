@@ -393,11 +393,11 @@ final class AppModel: ObservableObject {
         logger.error("stream.stalled", message: "Playback stalled")
         guard stallTask == nil else { return }
         let item = player.currentItem
-        stallTask = Task { [weak self] in
+        stallTask = Task { @MainActor [weak self] in
             let nanos = UInt64(StallRecovery.graceInterval * 1_000_000_000)
             try? await Task.sleep(nanoseconds: nanos)
             guard !Task.isCancelled else { return }
-            await self?.finishStallGrace(for: item)
+            self?.finishStallGrace(for: item)
         }
     }
 

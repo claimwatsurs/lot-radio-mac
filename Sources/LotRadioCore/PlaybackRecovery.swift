@@ -10,7 +10,7 @@ public enum PlaybackPhase: Equatable, Sendable {
     case failed
 }
 
-/// Decisions for reconnecting after the network returns, and for applying audio-only immediately.
+/// Decisions for reconnecting after the network returns.
 public enum PlaybackRecovery: Sendable {
     /// True when the path has just become satisfied and a listener who still wants audio
     /// is connecting, retrying, or has already exhausted retries.
@@ -24,20 +24,6 @@ public enum PlaybackRecovery: Sendable {
         case .connecting, .reconnecting, .failed:
             return true
         case .idle, .playing, .paused:
-            return false
-        }
-    }
-
-    /// Audio-only should retune the current session, and should not start playback from pause or idle.
-    public static func shouldApplyAudioOnlyImmediately(
-        userIntendedToPlay: Bool,
-        phase: PlaybackPhase
-    ) -> Bool {
-        guard userIntendedToPlay else { return false }
-        switch phase {
-        case .playing, .connecting, .reconnecting:
-            return true
-        case .idle, .paused, .failed:
             return false
         }
     }

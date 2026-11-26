@@ -45,6 +45,14 @@ final class MiniPlayerFrameClampTests: XCTestCase {
         XCTAssertEqual(result.midX, main.midX, accuracy: 0.001)
     }
 
+    func testRecentersOnTheScreenHoldingTheLargestPart() {
+        let saved = CGRect(x: 2700, y: 100, width: 480, height: 270)
+        XCTAssertFalse(MiniPlayerFrameClamp.mostlyOnScreen(saved, screens: [main, side]))
+        XCTAssertEqual(MiniPlayerFrameClamp.screenHoldingLargestPart(of: saved, screens: [main, side]), side)
+        let result = MiniPlayerFrameClamp.restored(saved: saved, visibleScreens: [main, side], mainVisibleFrame: main)
+        XCTAssertEqual(result, MiniPlayerFrameClamp.centered(size: saved.size, on: side))
+    }
+
     func testOversizedFrameIsShrunkToTheMainScreen() {
         let saved = CGRect(x: -4000, y: -4000, width: 4000, height: 3000)
         let result = MiniPlayerFrameClamp.restored(saved: saved, visibleScreens: [main], mainVisibleFrame: main)

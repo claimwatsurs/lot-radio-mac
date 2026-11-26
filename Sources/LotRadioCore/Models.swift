@@ -77,6 +77,13 @@ public enum LotRadioDefaults {
     public static let calendarURL = URL(string: "https://www.thelotradio.com/calendar")!
     public static let fallbackStreamURL = URL(string: "https://live-test.thelotradio.com/live/vsource_video/index.m3u8")!
     public static let fallbackPosterURL = URL(string: "https://live-test.thelotradio.com/live/latest.png")!
-    public static let userAgent = "LotRadioMac/0.1 (personal listener)"
+    public static var userAgent: String {
+        let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if version.isEmpty {
+            return "LotRadioMac (personal listener)"
+        }
+        return "LotRadioMac/\(version) (personal listener)"
+    }
     public static let logDirectoryName = "LotRadio"
 }

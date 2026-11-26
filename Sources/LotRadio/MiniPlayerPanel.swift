@@ -98,7 +98,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     }
 
     func applyLayout(_ layout: MiniPlayerLayout, restoringFrame: Bool = true) {
-        if let panel, self.layout != layout {
+        if panel != nil, self.layout != layout {
             saveFrame()
         }
         self.layout = layout

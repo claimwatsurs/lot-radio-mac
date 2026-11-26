@@ -231,11 +231,11 @@ struct PopoverView: View {
             .help("Open the floating video player")
         }
         .onTapGesture(count: 2) {
-            FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
+            toggleFullScreen()
         }
         .overlay(alignment: .topLeading) {
             Button {
-                FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
+                toggleFullScreen()
             } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .bold))
@@ -246,6 +246,21 @@ struct PopoverView: View {
             .buttonStyle(.plain)
             .padding(8)
             .accessibilityLabel("Full screen")
+        }
+    }
+
+    private func toggleFullScreen() {
+        FullScreenPlayerController.shared.toggle(
+            player: model.player,
+            onTogglePlayback: { model.togglePlayback() },
+            screen: NSApp.keyWindow?.screen
+        )
+    }
+
+    private func presentShare() {
+        let message = MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? [])
+        SharePresenter.present(message: message) { reason in
+            model.logger.event("share.fallback", metadata: ["reason": reason])
         }
     }
 
@@ -355,7 +370,7 @@ struct PopoverView: View {
                 showAbout = true
             }
             Button("Share") {
-                SharePresenter.present(message: MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? []))
+                presentShare()
             }
             Button("Copy Link") {
                 SharePresenter.copyStationLink()

@@ -107,7 +107,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 ## Tests and CI
 
-Unit tests cover URL validation, site parsing (including escaped homepage JSON), discovery vs fallback, reconnect backoff, settings storage, mini-player frame clamping, and local file logging.
+Unit tests cover site parsing (including escaped homepage JSON), https show-page links, discovery vs fallback, reconnect backoff, settings storage, mini-player frame clamping, and local file logging.
 
 CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
 

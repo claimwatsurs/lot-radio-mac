@@ -18,7 +18,12 @@ enum ReleaseScreenshots {
 
             try render("popover-now.png", directory: directory, width: 320, view: popover(.now, model: model))
             try render("popover-schedule.png", directory: directory, width: 320, view: popover(.schedule, model: model))
-            try render("popover-info.png", directory: directory, width: 320, view: popover(.info, model: model))
+            try render(
+                "popover-info.png",
+                directory: directory,
+                width: 320,
+                view: popover(.info, model: model).environment(\.revealedLinkName, "Nicola Cruz")
+            )
             try render("links-menu.png", directory: directory, width: 320, view: linksMenu(show: shows.live))
             try render("share.png", directory: directory, width: 320, view: shareCard(show: shows.live))
 
@@ -69,14 +74,17 @@ enum ReleaseScreenshots {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Theme.text)
             ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
+                .environment(\.revealedLinkName, show.artists.first)
             GenrePills(genres: show.genres, accent: Theme.accentColor(for: .lotYellow), showTitle: show.title, showPage: show.pageURL)
             VStack(alignment: .leading, spacing: 0) {
-                menuRow("Spotify search", systemImage: "music.note")
-                menuRow("YouTube search", systemImage: "play.rectangle")
-                menuRow("SoundCloud search", systemImage: "waveform")
+                menuRow("Spotify", systemImage: "music.note")
+                menuRow("YouTube", systemImage: "play.rectangle")
+                menuRow("SoundCloud", systemImage: "waveform")
                 if show.pageURL != nil {
-                    menuRow("Show page on thelotradio.com", systemImage: "safari")
+                    menuRow("Lot Radio show page", systemImage: "safari")
                 }
+                Divider().background(Color.white.opacity(0.12))
+                menuRow("Copy name", systemImage: "doc.on.doc")
             }
             .padding(.vertical, 4)
             .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))

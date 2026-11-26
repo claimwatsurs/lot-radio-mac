@@ -9,7 +9,24 @@ public enum MiniPlayerFrameClamp {
         if mostlyOnScreen(saved, screens: visibleScreens) {
             return saved
         }
-        return centered(size: saved.size, on: mainVisibleFrame)
+        let home = screenHoldingLargestPart(of: saved, screens: visibleScreens) ?? mainVisibleFrame
+        return centered(size: saved.size, on: home)
+    }
+
+    /// The visible screen that already contains the most of `frame`, when any of it is on a screen.
+    public static func screenHoldingLargestPart(of frame: CGRect, screens: [CGRect]) -> CGRect? {
+        var best: CGRect?
+        var bestArea: CGFloat = 0
+        for screen in screens {
+            let overlap = screen.intersection(frame)
+            guard isUsable(overlap) else { continue }
+            let area = overlap.width * overlap.height
+            if area > bestArea {
+                bestArea = area
+                best = screen
+            }
+        }
+        return best
     }
 
     public static func mostlyOnScreen(

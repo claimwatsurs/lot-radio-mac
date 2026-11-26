@@ -104,7 +104,9 @@ public enum MediaSearch: Sendable {
     public static func showPage(in description: String?, fields: [String]) -> URL? {
         let candidates = fields + urls(in: description ?? "")
         for raw in candidates {
-            guard let url = URL(string: raw), let host = url.host?.lowercased(), host.contains("thelotradio.com") else { continue }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let url = URL(string: trimmed), url.scheme?.lowercased() == "https",
+                  let host = url.host?.lowercased(), host.contains("thelotradio.com") else { continue }
             let path = url.path
             if path.isEmpty || path == "/" { continue }
             return url

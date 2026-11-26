@@ -34,7 +34,7 @@ struct MiniPlayerView: View {
         ZStack {
             VideoSurface(player: model.player, gravity: .resizeAspect)
                 .onTapGesture(count: 2) {
-                    FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
+                    toggleFullScreen()
                 }
 
             VStack {
@@ -64,7 +64,7 @@ struct MiniPlayerView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Show artist and genre")
                     Button {
-                        FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
+                        toggleFullScreen()
                     } label: {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 11, weight: .bold))
@@ -125,7 +125,10 @@ struct MiniPlayerView: View {
                     .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
 
                     Button {
-                        SharePresenter.present(message: MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? []))
+                        let message = MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? [])
+                        SharePresenter.present(message: message) { reason in
+                            model.logger.event("share.fallback", metadata: ["reason": reason])
+                        }
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 12, weight: .medium))
@@ -187,13 +190,28 @@ struct MiniPlayerView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                if let artist = model.nowPlaying?.artists.first {
-                    HStack(spacing: 4) {
-                        Text(artist).font(.system(size: 10)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-                        SpotifyFindButton(kind: .artist, query: artist)
-                    }
+                if let show = model.nowPlaying, let artist = show.artists.first {
+                    ArtistLine(
+                        artists: [artist],
+                        showTitle: show.title,
+                        showPage: show.pageURL,
+                        font: .system(size: 10),
+                        color: .white.opacity(0.8)
+                    )
                 }
             }
+            Button {
+                toggleFullScreen()
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 16, height: 16)
+                    .opacity(chrome.pointerInside ? 1 : 0)
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(chrome.pointerInside)
+            .accessibilityLabel("Full screen")
             Button(action: model.togglePlayback) {
                 Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                     .foregroundStyle(.white)
@@ -210,6 +228,16 @@ struct MiniPlayerView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+    }
+
+    private func toggleFullScreen() {
+        let screen = NSApp.windows.first { $0.identifier?.rawValue == "lot-radio-mini" }?.screen
+            ?? NSApp.keyWindow?.screen
+        FullScreenPlayerController.shared.toggle(
+            player: model.player,
+            onTogglePlayback: { model.togglePlayback() },
+            screen: screen
+        )
     }
 
     private var themeSwatches: some View {

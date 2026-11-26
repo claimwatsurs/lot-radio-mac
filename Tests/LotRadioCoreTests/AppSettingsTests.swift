@@ -2,21 +2,6 @@ import XCTest
 @testable import LotRadioCore
 
 final class AppSettingsTests: XCTestCase {
-    func testURLValidation() {
-        XCTAssertNotNil(StreamURLValidation.validated("https://example.com/live/index.m3u8"))
-        XCTAssertNotNil(StreamURLValidation.validated("  https://example.com/a.m3u8  "))
-        XCTAssertNil(StreamURLValidation.validated("  http://example.com/a.m3u8  "))
-        XCTAssertNil(StreamURLValidation.validated("http://example.com/a.m3u8"))
-        XCTAssertFalse(StreamURLValidation.isValid("http://example.com/a.m3u8"))
-        XCTAssertNil(StreamURLValidation.validated(""))
-        XCTAssertNil(StreamURLValidation.validated("   "))
-        XCTAssertNil(StreamURLValidation.validated("ftp://example.com/a.m3u8"))
-        XCTAssertNil(StreamURLValidation.validated("not a url"))
-        XCTAssertTrue(StreamURLValidation.isValid(""))
-        XCTAssertTrue(StreamURLValidation.isValid(nil))
-        XCTAssertFalse(StreamURLValidation.isValid("nope"))
-    }
-
     func testSettingsStoreRoundTrip() {
         let suite = "LotRadioTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

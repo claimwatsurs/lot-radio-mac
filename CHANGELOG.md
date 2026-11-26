@@ -5,6 +5,24 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-11-26
+
+### Changed
+
+- Each artist and genre has one share button, `square.and.arrow.up`, shown only while the pointer is on that row or pill. The menu is Spotify, YouTube, SoundCloud, the Lot Radio show page when the schedule has one, and Copy name.
+- Full screen opens on the screen that is already showing the video, covers the menu bar, and hides the mini player until you leave. Escape leaves full screen only while that window is key.
+- If Share has no window to attach to, it uses the menu-bar icon or copies the station link, and writes that to the local log.
+- A mini-player frame that has to move is centered on the screen that already holds the largest part of it.
+- The compact mini player has a full-screen control on hover.
+- The request user agent uses `CFBundleShortVersionString`.
+
+### Removed
+
+- The separate green Spotify buttons next to names.
+- The unused stream-URL checker and the audio-only recovery hook.
+
+Screenshots for this release are in `docs/screenshots/0.3.1/`.
+
 ## [0.3.0] - 2026-11-26
 
 This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
@@ -57,6 +75,7 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/f1f5b8d...HEAD
+[0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...HEAD
+[0.3.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/f1f5b8d...1ffd9dd
 [0.2.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/c580d27...f1f5b8d
 [0.1.0]: https://github.com/claimwatsurs/lot-radio-mac/commit/c580d27
