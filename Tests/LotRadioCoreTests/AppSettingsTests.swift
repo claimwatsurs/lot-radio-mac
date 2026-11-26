@@ -1,0 +1,44 @@
+import XCTest
+@testable import LotRadioCore
+
+final class AppSettingsTests: XCTestCase {
+    func testURLValidation() {
+        XCTAssertNotNil(StreamURLValidation.validated("https://example.com/live/index.m3u8"))
+        XCTAssertNotNil(StreamURLValidation.validated("  http://example.com/a.m3u8  "))
+        XCTAssertNil(StreamURLValidation.validated(""))
+        XCTAssertNil(StreamURLValidation.validated("   "))
+        XCTAssertNil(StreamURLValidation.validated("ftp://example.com/a.m3u8"))
+        XCTAssertNil(StreamURLValidation.validated("not a url"))
+        XCTAssertTrue(StreamURLValidation.isValid(""))
+        XCTAssertTrue(StreamURLValidation.isValid(nil))
+        XCTAssertFalse(StreamURLValidation.isValid("nope"))
+    }
+
+    func testSettingsStoreRoundTrip() {
+        let suite = "LotRadioTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let store = UserDefaultsSettingsStore(defaults: defaults)
+
+        XCTAssertEqual(store.load(), .default)
+
+        let saved = AppSettings(
+            overrideStreamURL: "https://example.com/custom.m3u8",
+            volume: 0.4,
+            preferAudioOnly: true
+        )
+        store.save(saved)
+        XCTAssertEqual(store.load(), saved)
+
+        var cleared = saved
+        cleared.overrideStreamURL = "  "
+        store.save(cleared)
+        XCTAssertEqual(store.load().overrideStreamURL, "")
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    func testVolumeIsClamped() {
+        XCTAssertEqual(AppSettings(volume: 1.8).volume, 1)
+        XCTAssertEqual(AppSettings(volume: -0.2).volume, 0)
+    }
+}
