@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// A black full-screen window on the same AVPlayer. Closing it does not stop audio.
@@ -10,15 +11,15 @@ final class FullScreenPlayerController: NSObject {
     private var window: NSWindow?
     private var escapeMonitor: Any?
 
-    func toggle(player: AVPlayer) {
+    func toggle(player: AVPlayer, onTogglePlayback: @escaping () -> Void) {
         if window?.isVisible == true {
             exitFullScreen()
         } else {
-            enter(player: player)
+            enter(player: player, onTogglePlayback: onTogglePlayback)
         }
     }
 
-    func enter(player: AVPlayer) {
+    func enter(player: AVPlayer, onTogglePlayback: @escaping () -> Void) {
         let screen = NSScreen.main ?? NSScreen.screens.first
         let frame = screen?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
         let window = NSWindow(
@@ -34,7 +35,7 @@ final class FullScreenPlayerController: NSObject {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.title = ""
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: FullScreenVideo(player: player) { [weak self] in
+        let host = NSHostingView(rootView: FullScreenVideo(player: player, onTogglePlayback: onTogglePlayback) { [weak self] in
             self?.exitFullScreen()
         })
         window.contentView = host
@@ -63,14 +64,15 @@ final class FullScreenPlayerController: NSObject {
 
 private struct FullScreenVideo: View {
     let player: AVPlayer
+    var onTogglePlayback: () -> Void
     var onExit: () -> Void
     @State private var hovering = false
+    @State private var playing = false
 
     var body: some View {
         ZStack {
             Color.black
             VideoSurface(player: player, gravity: .resizeAspect)
-                .onTapGesture(count: 2) { onExit() }
             VStack {
                 HStack {
                     Spacer()
@@ -87,14 +89,8 @@ private struct FullScreenVideo: View {
                 }
                 Spacer()
                 HStack {
-                    Button {
-                        if player.timeControlStatus == .playing {
-                            player.pause()
-                        } else {
-                            player.play()
-                        }
-                    } label: {
-                        Image(systemName: player.timeControlStatus == .playing ? "pause.fill" : "play.fill")
+                    Button(action: onTogglePlayback) {
+                        Image(systemName: playing ? "pause.fill" : "play.fill")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
@@ -110,7 +106,11 @@ private struct FullScreenVideo: View {
             .opacity(hovering ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: hovering)
         }
+        .onTapGesture(count: 2) { onExit() }
         .onHover { hovering = $0 }
+        .onReceive(player.publisher(for: \.timeControlStatus)) { status in
+            playing = status == .playing
+        }
         .ignoresSafeArea()
     }
 }

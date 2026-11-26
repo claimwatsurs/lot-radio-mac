@@ -224,11 +224,11 @@ struct PopoverView: View {
             .help("Open the floating video player")
         }
         .onTapGesture(count: 2) {
-            FullScreenPlayerController.shared.toggle(player: model.player)
+            FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
         }
         .overlay(alignment: .topLeading) {
             Button {
-                FullScreenPlayerController.shared.toggle(player: model.player)
+                FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
             } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .bold))

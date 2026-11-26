@@ -53,6 +53,7 @@ struct ShareWell: NSViewRepresentable {
 
         @objc func share(_ sender: NSButton) {
             let picker = NSSharingServicePicker(items: [message as NSString, url as NSURL])
+            picker.delegate = LotSharePickerDelegate.shared
             picker.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         }
     }
@@ -61,6 +62,7 @@ struct ShareWell: NSViewRepresentable {
 enum SharePresenter {
     static func present(message: String) {
         let picker = NSSharingServicePicker(items: [message as NSString, LotRadioDefaults.siteURL as NSURL])
+        picker.delegate = LotSharePickerDelegate.shared
         guard let view = NSApp.keyWindow?.contentView ?? NSApp.mainWindow?.contentView else { return }
         let rect = NSRect(x: view.bounds.midX - 1, y: view.bounds.midY, width: 2, height: 2)
         picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
@@ -69,6 +71,22 @@ enum SharePresenter {
     static func copyStationLink() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(LotRadioDefaults.siteURL.absoluteString, forType: .string)
+    }
+}
+
+final class LotSharePickerDelegate: NSObject, NSSharingServicePickerDelegate {
+    static let shared = LotSharePickerDelegate()
+
+    func sharingServicePicker(
+        _ sharingServicePicker: NSSharingServicePicker,
+        sharingServicesForItems items: [Any],
+        proposedSharingServices proposedServices: [NSSharingService]
+    ) -> [NSSharingService] {
+        let image = NSImage(systemSymbolName: "link", accessibilityDescription: "Copy Link") ?? NSImage()
+        let copy = NSSharingService(title: "Copy Link", image: image, alternateImage: nil) {
+            SharePresenter.copyStationLink()
+        }
+        return [copy] + proposedServices
     }
 }
 

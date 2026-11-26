@@ -34,7 +34,7 @@ struct MiniPlayerView: View {
         ZStack {
             VideoSurface(player: model.player, gravity: .resizeAspect)
                 .onTapGesture(count: 2) {
-                    FullScreenPlayerController.shared.toggle(player: model.player)
+                    FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
                 }
 
             VStack {
@@ -64,7 +64,7 @@ struct MiniPlayerView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Show artist and genre")
                     Button {
-                        FullScreenPlayerController.shared.toggle(player: model.player)
+                        FullScreenPlayerController.shared.toggle(player: model.player) { model.togglePlayback() }
                     } label: {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 11, weight: .bold))
