@@ -1,9 +1,10 @@
 import AppKit
 import Carbon.HIToolbox
+import LotRadioCore
 import SwiftUI
 
 enum LotRadioVersion {
-    static let marketing = "0.3.2"
+    static let marketing = "0.3.3"
 }
 
 @main
@@ -53,6 +54,10 @@ struct LotRadioApp: App {
                     model.shortcutChanged = { [weak appDelegate] enabled in
                         appDelegate?.applyGlobalShortcut(enabled)
                     }
+                    model.dockIconChanged = { [weak appDelegate] shown in
+                        appDelegate?.applyDockIcon(shown)
+                    }
+                    appDelegate.applyDockIcon(model.settings.showsDockIcon)
                     model.restoreMiniPlayerIfNeeded()
                 }
         }
@@ -80,6 +85,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.pendingHotKeyError = nil
         }
         applyGlobalShortcut(model.settings.globalShortcutEnabled)
+        if hotKeyRef != nil, !loggedHotKey {
+            loggedHotKey = true
+            model.logger.event("hotkey.registered", metadata: ["keys": "cmd-shift-l", "enabled": "true"])
+        }
+    }
+
+    func applyDockIcon(_ shown: Bool) {
+        NSApp.setActivationPolicy(shown ? .regular : .accessory)
+        if shown {
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func applyGlobalShortcut(_ enabled: Bool) {
@@ -94,11 +110,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyRef: EventHotKeyRef?
     private var hotKeyHandler: EventHandlerRef?
     private var pendingHotKeyError: String?
+    private var loggedHotKey = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        let showsDock = model?.settings.showsDockIcon ?? false
+        NSApp.setActivationPolicy(showsDock ? .regular : .accessory)
         installQuitMenu()
         installStatusItemClickMonitor()
+        applyGlobalShortcut(model?.settings.globalShortcutEnabled ?? true)
+        scheduleStatusItemCheck()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard StatusItemVisibility.shouldRevealOnReopen(hasVisibleWindows: flag) else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        if let model {
+            model.showMiniPlayer()
+            model.logger.event("app.reopen", metadata: ["hadWindows": String(flag)])
+        } else {
+            miniPanel.setVisible(true)
+        }
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -176,7 +208,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if status != noErr {
             hotKeyRef = nil
             noteHotKeyFailure("RegisterEventHotKey failed (\(status))")
+        } else if let model, !loggedHotKey {
+            loggedHotKey = true
+            model.logger.event("hotkey.registered", metadata: ["keys": "cmd-shift-l", "enabled": "true"])
         }
+    }
+
+    private func scheduleStatusItemCheck() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            self?.revealIfStatusItemHidden()
+        }
+    }
+
+    private func revealIfStatusItemHidden() {
+        guard let model else { return }
+        let window = Self.statusButtonWindow()
+        let screens = NSScreen.screens.map(\.frame)
+        let sides = Self.menuBarSideAreas()
+        let onScreen = window.map { item in
+            StatusItemVisibility.isOnScreen(
+                isVisible: item.isVisible,
+                occlusionVisible: item.occlusionState.contains(.visible),
+                frame: item.frame,
+                screens: screens,
+                menuBarSideAreas: sides
+            )
+        } ?? false
+        let open = StatusItemVisibility.shouldOpenPlayer(buttonFound: window != nil, buttonOnScreen: onScreen)
+        model.logger.event("statusItem.check", metadata: [
+            "found": String(window != nil),
+            "onScreen": String(onScreen),
+            "openPlayer": String(open),
+        ])
+        if !model.settings.didShowMenuBarHint {
+            model.noteMenuBarHintShown()
+            model.showMiniPlayer()
+            return
+        }
+        if open {
+            model.showMiniPlayer()
+        }
+    }
+
+    private static func statusButtonWindow() -> NSWindow? {
+        NSApp.windows.first { window in
+            let height = window.frame.height
+            guard height > 0, height <= 48 else { return false }
+            if window.contentView is NSStatusBarButton { return true }
+            if window.contentView?.subviews.contains(where: { $0 is NSStatusBarButton }) == true { return true }
+            return String(describing: type(of: window)).contains("Status")
+        }
+    }
+
+    private static func menuBarSideAreas() -> [CGRect] {
+        var areas: [CGRect] = []
+        for screen in NSScreen.screens {
+            if let left = screen.auxiliaryTopLeftArea { areas.append(left) }
+            if let right = screen.auxiliaryTopRightArea { areas.append(right) }
+        }
+        return areas
     }
 
     private func unregisterMiniPlayerHotKey() {

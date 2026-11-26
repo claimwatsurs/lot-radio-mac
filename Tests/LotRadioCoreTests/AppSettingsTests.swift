@@ -56,6 +56,8 @@ final class AppSettingsTests: XCTestCase {
         let store = UserDefaultsSettingsStore(defaults: defaults)
         XCTAssertFalse(store.load().isMuted)
         XCTAssertTrue(store.load().globalShortcutEnabled)
+        XCTAssertFalse(store.load().showsDockIcon)
+        XCTAssertFalse(store.load().didShowMenuBarHint)
         defaults.set(false, forKey: UserDefaultsSettingsStore.shortcutKey)
         XCTAssertFalse(store.load().globalShortcutEnabled)
 

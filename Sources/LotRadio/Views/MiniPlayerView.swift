@@ -32,6 +32,28 @@ struct MiniPlayerView: View {
         .contextMenu {
             Button("Full Screen") { toggleFullScreen() }
         }
+        .overlay(alignment: .top) {
+            if model.showMenuBarHint {
+                menuBarHint
+            }
+        }
+    }
+
+    private var menuBarHint: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Lot Radio lives in your menu bar. If you don't see the icon, press Cmd-Shift-L or reopen the app.")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("OK") { model.dismissMenuBarHint() }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(accent)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(8)
     }
 
     private var videoBody: some View {

@@ -346,6 +346,10 @@ struct PopoverView: View {
                 get: { model.settings.globalShortcutEnabled },
                 set: { model.setGlobalShortcutEnabled($0) }
             ))
+            Toggle("Show in Dock", isOn: Binding(
+                get: { model.settings.showsDockIcon },
+                set: { model.setShowsDockIcon($0) }
+            ))
             Button {
                 model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
             } label: {

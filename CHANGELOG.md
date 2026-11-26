@@ -5,6 +5,19 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-11-26
+
+### Fixed
+
+- If the menu-bar icon is hidden behind the notch or in the overflow, launch opens the floating player so the app is visible.
+- Opening Lot Radio again while it is already running shows the player window.
+- The first launch opens the player and explains that the icon lives in the menu bar, with Cmd-Shift-L and reopening the app as the way back.
+- Cmd-Shift-L is registered at launch, on by default, even when the menu-bar icon is not on screen.
+
+### Added
+
+- Show in Dock, in the ••• menu, switches the app between the menu bar and a Dock icon.
+
 ## [0.3.2] - 2026-11-26
 
 ### Changed
@@ -88,7 +101,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...HEAD
+[0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...HEAD
+[0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...4562504
 [0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...a6b3273
 [0.3.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/f1f5b8d...1ffd9dd
 [0.2.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/c580d27...f1f5b8d

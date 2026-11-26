@@ -12,6 +12,10 @@ public struct AppSettings: Equatable, Sendable {
     public var miniLayout: MiniPlayerLayout
     /// Cmd-Shift-L stays registered while this is on.
     public var globalShortcutEnabled: Bool
+    /// When true, the app also shows a Dock icon.
+    public var showsDockIcon: Bool
+    /// The menu-bar hint has already been shown once.
+    public var didShowMenuBarHint: Bool
 
     public static let `default` = AppSettings(
         volume: 0.85,
@@ -20,7 +24,9 @@ public struct AppSettings: Equatable, Sendable {
         reopenPinnedMiniPlayer: false,
         accentTheme: .lotYellow,
         miniLayout: .video,
-        globalShortcutEnabled: true
+        globalShortcutEnabled: true,
+        showsDockIcon: false,
+        didShowMenuBarHint: false
     )
 
     public init(
@@ -30,7 +36,9 @@ public struct AppSettings: Equatable, Sendable {
         reopenPinnedMiniPlayer: Bool = false,
         accentTheme: AccentTheme = .lotYellow,
         miniLayout: MiniPlayerLayout = .video,
-        globalShortcutEnabled: Bool = true
+        globalShortcutEnabled: Bool = true,
+        showsDockIcon: Bool = false,
+        didShowMenuBarHint: Bool = false
     ) {
         self.volume = VolumeControl.clamped(volume)
         self.isMuted = isMuted
@@ -39,6 +47,8 @@ public struct AppSettings: Equatable, Sendable {
         self.accentTheme = accentTheme
         self.miniLayout = miniLayout
         self.globalShortcutEnabled = globalShortcutEnabled
+        self.showsDockIcon = showsDockIcon
+        self.didShowMenuBarHint = didShowMenuBarHint
     }
 }
 
@@ -60,6 +70,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public static let accentKey = "LotRadio.accentTheme"
     public static let layoutKey = "LotRadio.miniLayout"
     public static let shortcutKey = "LotRadio.globalShortcutEnabled"
+    public static let dockIconKey = "LotRadio.showsDockIcon"
+    public static let menuBarHintKey = "LotRadio.didShowMenuBarHint"
 
     private let defaults: UserDefaults
 
@@ -86,7 +98,9 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
             miniLayout: MiniPlayerLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .video,
             globalShortcutEnabled: defaults.object(forKey: Self.shortcutKey) == nil
                 ? true
-                : defaults.bool(forKey: Self.shortcutKey)
+                : defaults.bool(forKey: Self.shortcutKey),
+            showsDockIcon: defaults.bool(forKey: Self.dockIconKey),
+            didShowMenuBarHint: defaults.bool(forKey: Self.menuBarHintKey)
         )
     }
 
@@ -98,6 +112,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         defaults.set(settings.accentTheme.rawValue, forKey: Self.accentKey)
         defaults.set(settings.miniLayout.rawValue, forKey: Self.layoutKey)
         defaults.set(settings.globalShortcutEnabled, forKey: Self.shortcutKey)
+        defaults.set(settings.showsDockIcon, forKey: Self.dockIconKey)
+        defaults.set(settings.didShowMenuBarHint, forKey: Self.menuBarHintKey)
         purgeRetiredKeys()
     }
 

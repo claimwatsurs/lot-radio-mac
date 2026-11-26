@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     @Published var settings: AppSettings
     @Published var isMiniPlayerVisible = false
     @Published var schedule: [Show] = []
+    @Published var showMenuBarHint = false
 
     let player = AVPlayer()
     let logger: any EventLogging
@@ -232,6 +233,7 @@ final class AppModel: ObservableObject {
     var pinChanged: ((Bool) -> Void)?
     var layoutChanged: ((MiniPlayerLayout) -> Void)?
     var shortcutChanged: ((Bool) -> Void)?
+    var dockIconChanged: ((Bool) -> Void)?
 
     func showMiniPlayer() {
         let alreadyVisible = isMiniPlayerVisible
@@ -263,6 +265,28 @@ final class AppModel: ObservableObject {
         store.save(settings)
         pinChanged?(on)
         logger.event("miniPlayer.pin", metadata: ["on": String(on)])
+    }
+
+    func setShowsDockIcon(_ on: Bool) {
+        var next = settings
+        next.showsDockIcon = on
+        settings = next
+        store.save(settings)
+        dockIconChanged?(on)
+        logger.event("dockIcon", metadata: ["on": String(on)])
+    }
+
+    func noteMenuBarHintShown() {
+        guard !settings.didShowMenuBarHint else { return }
+        var next = settings
+        next.didShowMenuBarHint = true
+        settings = next
+        store.save(settings)
+        showMenuBarHint = true
+    }
+
+    func dismissMenuBarHint() {
+        showMenuBarHint = false
     }
 
     func setGlobalShortcutEnabled(_ on: Bool) {
