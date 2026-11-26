@@ -140,9 +140,7 @@ struct PopoverView: View {
             .accessibilityLabel("Settings")
 
             Button {
-                if let url = LotRadioCoreLink.site {
-                    NSWorkspace.shared.open(url)
-                }
+                NSWorkspace.shared.open(LotRadioCoreLink.site)
             } label: {
                 Image(systemName: "safari")
                     .font(.system(size: 13, weight: .medium))

@@ -30,6 +30,7 @@ struct LotRadioApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let miniPanel = MiniPlayerPanelController()
 
