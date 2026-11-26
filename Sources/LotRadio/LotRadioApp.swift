@@ -2,7 +2,25 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
+enum LotRadioVersion {
+    static let marketing = "0.3.0"
+}
+
 @main
+enum LotRadioMain {
+    static func main() {
+        let args = CommandLine.arguments
+        if let flag = args.firstIndex(of: "--screenshots") {
+            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.0"
+            MainActor.assumeIsolated {
+                ReleaseScreenshots.render(to: URL(fileURLWithPath: path, isDirectory: true))
+            }
+            return
+        }
+        LotRadioApp.main()
+    }
+}
+
 struct LotRadioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()

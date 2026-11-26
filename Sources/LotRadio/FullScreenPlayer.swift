@@ -62,12 +62,26 @@ final class FullScreenPlayerController: NSObject {
     }
 }
 
-private struct FullScreenVideo: View {
+struct FullScreenVideo: View {
     let player: AVPlayer
+    var controlsVisible: Bool
     var onTogglePlayback: () -> Void
     var onExit: () -> Void
-    @State private var hovering = false
+    @State private var hovering: Bool
     @State private var playing = false
+
+    init(
+        player: AVPlayer,
+        controlsVisible: Bool = false,
+        onTogglePlayback: @escaping () -> Void,
+        onExit: @escaping () -> Void
+    ) {
+        self.player = player
+        self.controlsVisible = controlsVisible
+        self.onTogglePlayback = onTogglePlayback
+        self.onExit = onExit
+        _hovering = State(initialValue: controlsVisible)
+    }
 
     var body: some View {
         ZStack {
@@ -103,7 +117,7 @@ private struct FullScreenVideo: View {
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                 )
             }
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering || controlsVisible ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: hovering)
         }
         .onTapGesture(count: 2) { onExit() }

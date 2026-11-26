@@ -6,8 +6,12 @@ struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @State private var pulse = false
     @State private var showAbout = false
-    @State private var tab: PopoverTab = .now
+    @State private var tab: PopoverTab
     @Namespace private var tabPill
+
+    init(initialTab: PopoverTab = .now) {
+        _tab = State(initialValue: initialTab)
+    }
 
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
     private var liveColorToken: Color { Theme.live(for: model.settings.accentTheme) }
@@ -355,7 +359,7 @@ struct PopoverView: View {
                 Text("About Lot Radio Player")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text("Version 0.1. A personal player for The Lot Radio. Nothing you do is collected or sent anywhere.")
+                Text("Version \(LotRadioVersion.marketing). A personal player for The Lot Radio. Nothing you do is collected or sent anywhere.")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
