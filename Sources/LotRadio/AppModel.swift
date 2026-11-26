@@ -43,6 +43,8 @@ final class AppModel: ObservableObject {
     private var session = PlaybackSessionToken()
     private var didStart = false
     private var didShutdown = false
+    private var isTerminating = false
+    private var didRestoreMiniPlayer = false
 
     var isPlaying: Bool {
         if case .playing = playbackState { return true }
@@ -228,19 +230,65 @@ final class AppModel: ObservableObject {
 
     /// Called when the player is already visible and should be ordered front again.
     var bringMiniPlayerForward: (() -> Void)?
+    var pinChanged: ((Bool) -> Void)?
 
     func showMiniPlayer() {
         let alreadyVisible = isMiniPlayerVisible
         isMiniPlayerVisible = true
+        rememberOpenState()
         logger.event("miniPlayer.open")
         if alreadyVisible {
             bringMiniPlayerForward?()
         }
     }
 
+    /// Hides the window only. Playback continues.
     func hideMiniPlayer() {
         isMiniPlayerVisible = false
+        if !isTerminating {
+            var next = settings
+            next.reopenPinnedMiniPlayer = false
+            settings = next
+            store.save(settings)
+        }
         logger.event("miniPlayer.close")
+    }
+
+    func setKeepMiniPlayerOnTop(_ on: Bool) {
+        var next = settings
+        next.keepMiniPlayerOnTop = on
+        next.reopenPinnedMiniPlayer = on && isMiniPlayerVisible
+        settings = next
+        store.save(settings)
+        pinChanged?(on)
+        logger.event("miniPlayer.pin", metadata: ["on": String(on)])
+    }
+
+    func restoreMiniPlayerIfNeeded() {
+        guard !didRestoreMiniPlayer else { return }
+        didRestoreMiniPlayer = true
+        guard MiniPlayerBehavior.shouldReopenOnLaunch(
+            pinned: settings.keepMiniPlayerOnTop,
+            wasOpen: settings.reopenPinnedMiniPlayer
+        ) else { return }
+        showMiniPlayer()
+    }
+
+    /// Snapshot before AppKit closes windows during quit, so a pinned open player can return.
+    func noteTermination() {
+        isTerminating = true
+        var next = settings
+        next.reopenPinnedMiniPlayer = isMiniPlayerVisible && next.keepMiniPlayerOnTop
+        settings = next
+        store.save(settings)
+    }
+
+    private func rememberOpenState() {
+        guard settings.keepMiniPlayerOnTop else { return }
+        var next = settings
+        next.reopenPinnedMiniPlayer = true
+        settings = next
+        store.save(settings)
     }
 
     func retryNow() {

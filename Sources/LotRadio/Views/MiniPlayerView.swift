@@ -21,6 +21,18 @@ struct MiniPlayerView: View {
 
             VStack {
                 HStack {
+                    Button {
+                        model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
+                    } label: {
+                        Image(systemName: model.settings.keepMiniPlayerOnTop ? "pin.fill" : "pin")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Keep on top")
+                    .help(model.settings.keepMiniPlayerOnTop ? "Stop keeping on top" : "Keep on top")
                     Spacer()
                     Button {
                         model.hideMiniPlayer()

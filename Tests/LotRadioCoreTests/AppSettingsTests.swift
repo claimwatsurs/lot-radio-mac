@@ -64,4 +64,32 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(loaded.isMuted)
         defaults.removePersistentDomain(forName: suite)
     }
+
+    func testKeepOnTopDefaultsOnAndReopenRequiresBoth() {
+        let suite = "LotRadioTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let store = UserDefaultsSettingsStore(defaults: defaults)
+        XCTAssertTrue(store.load().keepMiniPlayerOnTop)
+        XCTAssertFalse(store.load().reopenPinnedMiniPlayer)
+        XCTAssertFalse(MiniPlayerBehavior.closingWindowStopsPlayback())
+        XCTAssertFalse(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: true, wasOpen: false))
+        XCTAssertFalse(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: false, wasOpen: true))
+        XCTAssertTrue(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: true, wasOpen: true))
+
+        var saved = AppSettings.default
+        saved.keepMiniPlayerOnTop = true
+        saved.reopenPinnedMiniPlayer = true
+        store.save(saved)
+        let loaded = store.load()
+        XCTAssertTrue(loaded.keepMiniPlayerOnTop)
+        XCTAssertTrue(loaded.reopenPinnedMiniPlayer)
+
+        saved.keepMiniPlayerOnTop = false
+        saved.reopenPinnedMiniPlayer = false
+        store.save(saved)
+        XCTAssertFalse(store.load().keepMiniPlayerOnTop)
+        XCTAssertFalse(store.load().reopenPinnedMiniPlayer)
+        defaults.removePersistentDomain(forName: suite)
+    }
 }

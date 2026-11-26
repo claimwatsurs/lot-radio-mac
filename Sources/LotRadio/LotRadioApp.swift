@@ -25,9 +25,16 @@ struct LotRadioApp: App {
                 .onAppear {
                     model.start()
                     appDelegate.attach(model: model)
+                    model.pinChanged = { [weak appDelegate] pinned in
+                        appDelegate?.miniPanel.setPinned(pinned)
+                    }
+                    model.restoreMiniPlayerIfNeeded()
                 }
         }
         .menuBarExtraStyle(.window)
+        .commands {
+            CommandGroup(replacing: .appSettings) { }
+        }
         .onChange(of: model.isMiniPlayerVisible) { _, visible in
             appDelegate.miniPanel.attach(model: model)
             appDelegate.miniPanel.setVisible(visible)
@@ -54,6 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installQuitMenu()
         installStatusItemClickMonitor()
         installMiniPlayerHotKey()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        model?.noteTermination()
+        return .terminateNow
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -42,6 +42,26 @@ enum MenuBarIcon {
         return image
     }
 
+    /// Extra template ring drawn over the antenna while audio is playing.
+    static func liveMark() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let path = NSBezierPath()
+            path.lineWidth = 1.3
+            path.appendArc(
+                withCenter: CGPoint(x: rect.midX, y: rect.midY - 1),
+                radius: 7.2,
+                startAngle: 200,
+                endAngle: 340
+            )
+            NSColor.black.setStroke()
+            path.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     private static func bundledTemplate() -> NSImage? {
         let names = ["MenuBarIcon", "MenuBarIconTemplate"]
         for name in names {
@@ -57,11 +77,28 @@ enum MenuBarIcon {
 
 struct MenuBarLabel: View {
     let isPlaying: Bool
+    @State private var pulse = false
 
     var body: some View {
-        Image(nsImage: MenuBarIcon.image(isPlaying: isPlaying))
-            .renderingMode(.template)
-            .opacity(isPlaying ? 1 : 0.85)
-            .accessibilityLabel("Lot Radio")
+        ZStack {
+            Image(nsImage: MenuBarIcon.image(isPlaying: false))
+                .renderingMode(.template)
+            if isPlaying {
+                Image(nsImage: MenuBarIcon.liveMark())
+                    .renderingMode(.template)
+                    .scaleEffect(pulse ? 1.12 : 0.82)
+                    .opacity(pulse ? 1 : 0.35)
+            }
+        }
+        .opacity(isPlaying ? 1 : 0.85)
+        .animation(
+            isPlaying ? .easeInOut(duration: 1.05).repeatForever(autoreverses: true) : .easeOut(duration: 0.2),
+            value: pulse
+        )
+        .onAppear { pulse = isPlaying }
+        .onChange(of: isPlaying) { _, playing in
+            pulse = playing
+        }
+        .accessibilityLabel(isPlaying ? "Lot Radio, on air" : "Lot Radio")
     }
 }

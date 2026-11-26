@@ -5,13 +5,13 @@ import AppKit
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @State private var pulse = false
+    @State private var showAbout = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
             videoPreview
             controls
-            footer
         }
         .padding(16)
         .frame(width: 320)
@@ -25,6 +25,11 @@ struct PopoverView: View {
         .onKeyPress(.downArrow) {
             model.adjustVolume(by: -0.1)
             return .handled
+        }
+        .overlay {
+            if showAbout {
+                aboutSheet
+            }
         }
     }
 
@@ -52,6 +57,7 @@ struct PopoverView: View {
                     .foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
+            overflowMenu
         }
         .animation(.easeInOut(duration: 0.25), value: model.nowPlaying?.id)
         .animation(.easeInOut(duration: 0.25), value: model.statusLine)
@@ -155,46 +161,91 @@ struct PopoverView: View {
         }
     }
 
-    private var footer: some View {
-        HStack {
-            Button {
-                model.showMiniPlayer()
-            } label: {
-                Label("Mini player", systemImage: "pip")
-                    .labelStyle(.titleAndIcon)
-                    .font(.system(size: 12, weight: .medium))
+    private var overflowMenu: some View {
+        Menu {
+            Button("Open Mini Player (Cmd-Shift-L)") {
+                popOutToMiniPlayer()
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.accent)
-
-            Spacer()
-
             Button {
+                model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
+            } label: {
+                Label(
+                    "Keep on top",
+                    systemImage: model.settings.keepMiniPlayerOnTop ? "pin.fill" : "pin"
+                )
+            }
+            Button("Open thelotradio.com") {
                 NSWorkspace.shared.open(LotRadioCoreLink.site)
-            } label: {
-                Image(systemName: "safari")
-                    .font(.system(size: 13, weight: .medium))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.muted)
-            .accessibilityLabel("Open official website")
-
-            Button {
+            Button("About Lot Radio Player") {
+                showAbout = true
+            }
+            Divider()
+            Button("Quit") {
                 model.shutdown()
                 NSApp.terminate(nil)
-            } label: {
-                Text("Quit")
-                    .font(.system(size: 12, weight: .medium))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.muted)
             .keyboardShortcut("q", modifiers: .command)
-            .accessibilityLabel("Quit")
+        } label: {
+            Text("•••")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 28, height: 22)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
+    }
+
+    private var aboutSheet: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+                .onTapGesture { showAbout = false }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("About Lot Radio Player")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text("Version 0.1. A personal player for The Lot Radio. Nothing you do is collected or sent anywhere.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Link("thelotradio.com", destination: LotRadioCoreLink.site)
+                    Link("Terms of use", destination: LotRadioCoreLink.terms)
+                }
+                .font(.system(size: 12, weight: .medium))
+                Button("Show logs") {
+                    let url = FileEventLogger.defaultDirectory()
+                    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(url)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.muted.opacity(0.8))
+                .accessibilityLabel("Show logs")
+                HStack {
+                    Spacer()
+                    Button("Done") { showAbout = false }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 280)
+            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            )
         }
     }
 }
 
 enum LotRadioCoreLink {
     static let site = LotRadioDefaults.siteURL
+    static let terms = URL(string: "https://www.thelotradio.com/terms-of-use")!
 }
 
