@@ -25,18 +25,35 @@ final class AppSettingsTests: XCTestCase {
 
         XCTAssertEqual(store.load(), .default)
 
-        let saved = AppSettings(
-            overrideStreamURL: "https://example.com/custom.m3u8",
-            volume: 0.4,
-            preferAudioOnly: true
-        )
+        var saved = AppSettings.default
+        saved.volume = 0.4
+        saved.isMuted = true
+        saved.keepMiniPlayerOnTop = false
+        saved.globalShortcutEnabled = false
+        saved.accentTheme = .ocean
+        saved.miniLayout = .compact
         store.save(saved)
         XCTAssertEqual(store.load(), saved)
+        defaults.removePersistentDomain(forName: suite)
+    }
 
-        var cleared = saved
-        cleared.overrideStreamURL = "  "
-        store.save(cleared)
-        XCTAssertEqual(store.load().overrideStreamURL, "")
+    func testLaunchDeletesRetiredStreamKeys() {
+        let suite = "LotRadioTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set("https://example.com/custom.m3u8", forKey: UserDefaultsSettingsStore.overrideKey)
+        defaults.set(true, forKey: UserDefaultsSettingsStore.audioOnlyKey)
+        let store = UserDefaultsSettingsStore(defaults: defaults)
+        _ = store.load()
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.overrideKey))
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.audioOnlyKey))
+        XCTAssertTrue(store.load().globalShortcutEnabled)
+
+        defaults.set("https://example.com/again.m3u8", forKey: UserDefaultsSettingsStore.overrideKey)
+        defaults.set(false, forKey: UserDefaultsSettingsStore.audioOnlyKey)
+        store.purgeRetiredKeys()
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.overrideKey))
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.audioOnlyKey))
         defaults.removePersistentDomain(forName: suite)
     }
 
@@ -53,7 +70,9 @@ final class AppSettingsTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
         let store = UserDefaultsSettingsStore(defaults: defaults)
         XCTAssertFalse(store.load().isMuted)
-        XCTAssertFalse(store.load().preferAudioOnly)
+        XCTAssertTrue(store.load().globalShortcutEnabled)
+        defaults.set(false, forKey: UserDefaultsSettingsStore.shortcutKey)
+        XCTAssertFalse(store.load().globalShortcutEnabled)
 
         var saved = AppSettings.default
         saved.volume = 0.25

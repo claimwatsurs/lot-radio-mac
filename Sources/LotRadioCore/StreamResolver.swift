@@ -16,26 +16,19 @@ public struct StreamResolver: Sendable {
     }
 
     /// Resolve the stream to play.
-    /// Precedence: valid user override > URL discovered on the official site > hardcoded fallback.
-    public func resolve(override: String?, preferAudioOnly: Bool = false) async -> StreamResolution {
-        if let url = StreamURLValidation.validated(override) {
-            return StreamResolution(url: url, source: .userOverride, posterURL: nil)
-        }
-
+    /// Precedence: URL discovered on the official site, then the hardcoded fallback.
+    public func resolve() async -> StreamResolution {
         do {
             let html = try await fetchString(siteURL, accept: "text/html,application/xhtml+xml")
             let liveURLs = SiteParsing.liveStreamURLs(in: html)
             let poster = SiteParsing.posterURL(in: html)
-            guard var url = liveURLs.first else {
+            guard let url = liveURLs.first else {
                 return StreamResolution(
                     url: fallbackURL,
                     source: .fallback,
                     posterURL: poster,
                     discoveryError: "No live stream URL found on the official site"
                 )
-            }
-            if preferAudioOnly, let audio = await audioVariant(for: url) {
-                url = audio
             }
             return StreamResolution(url: url, source: .discovered, posterURL: poster ?? LotRadioDefaults.fallbackPosterURL)
         } catch {
@@ -51,13 +44,6 @@ public struct StreamResolver: Sendable {
     public func fetchSchedule() async throws -> [Show] {
         let html = try await fetchString(siteURL, accept: "text/html,application/xhtml+xml")
         return SiteParsing.shows(in: html)
-    }
-
-    private func audioVariant(for masterURL: URL) async -> URL? {
-        guard let playlist = try? await fetchString(masterURL, accept: "application/vnd.apple.mpegurl,application/x-mpegURL,text/plain") else {
-            return nil
-        }
-        return SiteParsing.audioVariantURL(in: playlist, relativeTo: masterURL)
     }
 
     private func fetchString(_ url: URL, accept: String) async throws -> String {

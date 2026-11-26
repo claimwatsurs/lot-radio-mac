@@ -2,7 +2,6 @@ import Foundation
 
 /// Where a resolved stream URL came from.
 public enum StreamSource: String, Equatable, Sendable {
-    case userOverride
     case discovered
     case fallback
 }

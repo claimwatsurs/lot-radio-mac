@@ -15,7 +15,8 @@ struct LotRadioApp: App {
                     model.start()
                     appDelegate.attach(model: model)
                     appDelegate.miniPanel.attach(model: model)
-                    model.bringMiniPlayerForward = { [weak appDelegate] in
+                    model.bringMiniPlayerForward = { [weak appDelegate, weak model] in
+                        guard let model else { return }
                         appDelegate?.miniPanel.attach(model: model)
                         appDelegate?.miniPanel.setVisible(true)
                     }
@@ -30,6 +31,9 @@ struct LotRadioApp: App {
                     }
                     model.layoutChanged = { [weak appDelegate] layout in
                         appDelegate?.miniPanel.applyLayout(layout)
+                    }
+                    model.shortcutChanged = { [weak appDelegate] enabled in
+                        appDelegate?.applyGlobalShortcut(enabled)
                     }
                     model.restoreMiniPlayerIfNeeded()
                 }
@@ -53,17 +57,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func attach(model: AppModel) {
         self.model = model
+        if let pendingHotKeyError {
+            model.logger.error("hotkey.register", message: pendingHotKeyError, stack: nil)
+            self.pendingHotKeyError = nil
+        }
+        applyGlobalShortcut(model.settings.globalShortcutEnabled)
+    }
+
+    func applyGlobalShortcut(_ enabled: Bool) {
+        if enabled {
+            registerMiniPlayerHotKey()
+        } else {
+            unregisterMiniPlayerHotKey()
+        }
     }
 
     private var statusClickMonitor: Any?
     private var hotKeyRef: EventHotKeyRef?
     private var hotKeyHandler: EventHandlerRef?
+    private var pendingHotKeyError: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         installQuitMenu()
         installStatusItemClickMonitor()
-        installMiniPlayerHotKey()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -126,22 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func installMiniPlayerHotKey() {
-        var spec = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard),
-            eventKind: UInt32(kEventHotKeyPressed)
-        )
-        let userData = Unmanaged.passUnretained(self).toOpaque()
-        InstallEventHandler(
-            GetApplicationEventTarget(),
-            lotRadioMiniPlayerHotKey,
-            1,
-            &spec,
-            userData,
-            &hotKeyHandler
-        )
+    private func registerMiniPlayerHotKey() {
+        if hotKeyRef != nil { return }
+        guard ensureHotKeyHandler() else { return }
         let hotKeyID = EventHotKeyID(signature: OSType(0x4C6F7452), id: 1)
-        RegisterEventHotKey(
+        let status = RegisterEventHotKey(
             UInt32(kVK_ANSI_L),
             UInt32(cmdKey | shiftKey),
             hotKeyID,
@@ -149,6 +155,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             0,
             &hotKeyRef
         )
+        if status != noErr {
+            hotKeyRef = nil
+            noteHotKeyFailure("RegisterEventHotKey failed (\(status))")
+        }
+    }
+
+    private func unregisterMiniPlayerHotKey() {
+        guard let hotKeyRef else { return }
+        UnregisterEventHotKey(hotKeyRef)
+        self.hotKeyRef = nil
+    }
+
+    private func ensureHotKeyHandler() -> Bool {
+        if hotKeyHandler != nil { return true }
+        var spec = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+        let userData = Unmanaged.passUnretained(self).toOpaque()
+        let status = InstallEventHandler(
+            GetApplicationEventTarget(),
+            lotRadioMiniPlayerHotKey,
+            1,
+            &spec,
+            userData,
+            &hotKeyHandler
+        )
+        if status != noErr {
+            hotKeyHandler = nil
+            noteHotKeyFailure("InstallEventHandler failed (\(status))")
+            return false
+        }
+        return true
+    }
+
+    private func noteHotKeyFailure(_ message: String) {
+        if let model {
+            model.logger.error("hotkey.register", message: message, stack: nil)
+        } else {
+            pendingHotKeyError = message
+        }
     }
 
     private func installQuitMenu() {

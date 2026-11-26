@@ -247,6 +247,31 @@ struct GenrePills: View {
     }
 }
 
+private struct ExpandableBlurb: View {
+    var text: String
+    @State private var expanded = false
+
+    private var canExpand: Bool { text.count > 70 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(expanded || !canExpand ? nil : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if canExpand {
+                Button(expanded ? "Show less" : "Show more") {
+                    expanded.toggle()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+}
+
 struct ShowInfoBlock: View {
     var show: Show?
     var upcoming: Show?
@@ -261,10 +286,7 @@ struct ShowInfoBlock: View {
                 GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
                 ShareRow(show: show)
                 if let blurb = show.blurb {
-                    Text(blurb)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(2)
+                    ExpandableBlurb(text: blurb)
                 }
             } else {
                 Text("No show details on the schedule right now.")

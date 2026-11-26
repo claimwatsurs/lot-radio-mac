@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
         self.logger = logger
         self.policy = policy
         let loaded = store.load()
+        store.purgeRetiredKeys()
         self.settings = loaded
         self.volume = loaded.volume
         player.volume = Float(loaded.volume)
@@ -88,6 +89,7 @@ final class AppModel: ObservableObject {
         guard !didStart else { return }
         didStart = true
         CrashReporting.install(logger)
+        store.purgeRetiredKeys()
         logger.event("app.start")
         NowPlayingBridge.shared.bind(model: self)
         scheduleTask?.cancel()
@@ -149,10 +151,7 @@ final class AppModel: ObservableObject {
         guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         playbackState = .connecting
         logger.event("play.requested")
-        let resolution = await resolver.resolve(
-            override: settings.overrideStreamURL,
-            preferAudioOnly: settings.preferAudioOnly
-        )
+        let resolution = await resolver.resolve()
         guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         resolved = resolution
         logger.event("stream.resolved", metadata: [
@@ -232,6 +231,7 @@ final class AppModel: ObservableObject {
     var bringMiniPlayerForward: (() -> Void)?
     var pinChanged: ((Bool) -> Void)?
     var layoutChanged: ((MiniPlayerLayout) -> Void)?
+    var shortcutChanged: ((Bool) -> Void)?
 
     func showMiniPlayer() {
         let alreadyVisible = isMiniPlayerVisible
@@ -263,6 +263,15 @@ final class AppModel: ObservableObject {
         store.save(settings)
         pinChanged?(on)
         logger.event("miniPlayer.pin", metadata: ["on": String(on)])
+    }
+
+    func setGlobalShortcutEnabled(_ on: Bool) {
+        var next = settings
+        next.globalShortcutEnabled = on
+        settings = next
+        store.save(settings)
+        shortcutChanged?(on)
+        logger.event("hotkey.enabled", metadata: ["on": String(on)])
     }
 
     func setAccent(_ theme: AccentTheme) {
@@ -474,11 +483,7 @@ final class AppModel: ObservableObject {
             return
         }
         reconnectAttempt += 1
-        let forceRefreshOverride = settings.overrideStreamURL
-        let resolution = await resolver.resolve(
-            override: forceRefreshOverride,
-            preferAudioOnly: settings.preferAudioOnly
-        )
+        let resolution = await resolver.resolve()
         guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         resolved = resolution
         logger.event("stream.resolved", metadata: [

@@ -55,10 +55,13 @@ struct PopoverView: View {
             }
             return .handled
         }
-        .gesture(
-            DragGesture(minimumDistance: 40).onEnded { value in
-                if value.translation.width < -48 { stepTab(1) }
-                if value.translation.width > 48 { stepTab(-1) }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onEnded { value in
+                guard let delta = TabSwipe.tabDelta(
+                    width: value.translation.width,
+                    height: value.translation.height
+                ) else { return }
+                stepTab(delta)
             }
         )
         .overlay {
@@ -190,19 +193,8 @@ struct PopoverView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Theme.elevated)
-            if model.settings.preferAudioOnly {
-                VStack(spacing: 8) {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 28, weight: .light))
-                        .foregroundStyle(Theme.accent)
-                    Text("Audio only")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.muted)
-                }
-            } else {
-                VideoSurface(player: model.player, gravity: .resizeAspect)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
+            VideoSurface(player: model.player, gravity: .resizeAspect)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .frame(maxWidth: .infinity)
@@ -240,6 +232,12 @@ struct PopoverView: View {
             .padding(8)
             .accessibilityLabel("Full screen")
         }
+    }
+
+    private func revealLogs() {
+        let url = FileEventLogger.defaultDirectory()
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
     }
 
     private func popOutToMiniPlayer() {
@@ -294,6 +292,10 @@ struct PopoverView: View {
             Button("Open Mini Player (Cmd-Shift-L)") {
                 popOutToMiniPlayer()
             }
+            Toggle("Global shortcut ⌘⇧L", isOn: Binding(
+                get: { model.settings.globalShortcutEnabled },
+                set: { model.setGlobalShortcutEnabled($0) }
+            ))
             Button {
                 model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
             } label: {
@@ -322,6 +324,9 @@ struct PopoverView: View {
             }
             Button("Copy Link") {
                 SharePresenter.copyStationLink()
+            }
+            Button("Show logs") {
+                revealLogs()
             }
             Divider()
             Button("Quit") {
@@ -360,9 +365,7 @@ struct PopoverView: View {
                 }
                 .font(.system(size: 12, weight: .medium))
                 Button("Show logs") {
-                    let url = FileEventLogger.defaultDirectory()
-                    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-                    NSWorkspace.shared.open(url)
+                    revealLogs()
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 11))

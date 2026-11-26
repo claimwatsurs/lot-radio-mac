@@ -13,9 +13,20 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     private weak var model: AppModel?
     private let defaults: UserDefaults
     private let chrome = MiniPlayerChrome()
+    private var screenObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        super.init()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.reclampToVisibleScreens()
+            }
+        }
     }
 
     func attach(model: AppModel) {
@@ -155,14 +166,38 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             placeDefault(panel)
             return
         }
-        let frame = NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
-        let visible = NSScreen.screens.contains { $0.visibleFrame.intersects(frame) }
+        let saved = NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
         let minHeight: CGFloat = layout == .compact ? 56 : 160
-        if visible, frame.width >= 280, frame.height >= minHeight {
-            panel.setFrame(frame, display: false)
+        let candidate: NSRect
+        if saved.width >= 280, saved.height >= minHeight {
+            candidate = saved
         } else {
-            placeDefault(panel)
+            candidate = NSRect(origin: saved.origin, size: panel.frame.size)
         }
+        panel.setFrame(clamped(candidate, fallbackSize: panel.frame.size), display: false)
+    }
+
+    private func reclampToVisibleScreens() {
+        guard let panel else { return }
+        let next = clamped(panel.frame, fallbackSize: panel.frame.size)
+        guard !framesMatch(next, panel.frame) else { return }
+        panel.setFrame(next, display: true)
+        saveFrame()
+    }
+
+    private func clamped(_ frame: NSRect, fallbackSize: NSSize) -> NSRect {
+        let screens = NSScreen.screens.map(\.visibleFrame)
+        guard let main = NSScreen.main?.visibleFrame ?? screens.first else { return frame }
+        let size = frame.width > 1 && frame.height > 1 ? frame.size : fallbackSize
+        let saved = NSRect(origin: frame.origin, size: size)
+        return MiniPlayerFrameClamp.restored(saved: saved, visibleScreens: screens, mainVisibleFrame: main)
+    }
+
+    private func framesMatch(_ lhs: NSRect, _ rhs: NSRect) -> Bool {
+        abs(lhs.origin.x - rhs.origin.x) < 0.5
+            && abs(lhs.origin.y - rhs.origin.y) < 0.5
+            && abs(lhs.width - rhs.width) < 0.5
+            && abs(lhs.height - rhs.height) < 0.5
     }
 
     private func placeDefault(_ panel: NSPanel) {

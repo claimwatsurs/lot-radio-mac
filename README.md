@@ -90,7 +90,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 ## Key decisions
 
-- **Original implementation.** This project was written from scratch for Carlos. We looked at a colleague's shared Mac build only as a static, non-executed reference for the *experience* (menu-bar icon with no title, a mini video player, discover-or-fallback stream URL, settings for a custom URL). We did **not** copy any of that project's code, assets, icons, strings, resource files, bundle identifier, or user-defaults keys. Icons in this repo were drawn here. Settings keys, copy, and architecture are our own.
+- **Original implementation.** This project was written from scratch for Carlos. We looked at a colleague's shared Mac build only as a static, non-executed reference for the *experience* (menu-bar icon with no title, a mini video player, discover-or-fallback stream URL). We did **not** copy any of that project's code, assets, icons, strings, resource files, bundle identifier, or user-defaults keys. Icons in this repo were drawn here. Settings keys, copy, and architecture are our own.
 - **LSUIElement / accessory app.** The app is a background agent, so it stays out of the Dock and leaves more room in the menu bar.
 - **Discover, then fall back.** The official site currently publishes the live playlist (including as `og:video` and in the page's live-player configuration), often `https://live-test.thelotradio.com/live/index.m3u8`. That master playlist can include 1080p, 480p, and a dedicated audio track; AVPlayer can choose. The hardcoded fallback is `https://live-test.thelotradio.com/live/vsource_video/index.m3u8` because the live path has changed before.
 - **Personal use only.** The station's terms allow lawful personal use of the livestream and ask you not to copy, distribute, or publicly display their content without permission, and not to overload their servers. This app is a private listener, not a redistributed stream or a public product listing.
@@ -99,7 +99,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 ## How it works under the hood
 
-1. On play, `StreamResolver` downloads the official homepage and scans it for live `.m3u8` addresses, ignoring archived episode recordings. If nothing usable is found, or the site cannot be reached, it uses the fallback URL. A previously saved custom URL in UserDefaults is still honored, but there is no settings window.
+1. On play, `StreamResolver` downloads the official homepage and scans it for live `.m3u8` addresses, ignoring archived episode recordings. If nothing usable is found, or the site cannot be reached, it uses the fallback URL. There is no custom stream URL and no audio-only switch. Any old `LotRadio.overrideStreamURL` or `LotRadio.preferAudioOnly` values are deleted on launch.
 2. It also reads the `schedule` objects on that page (show name plus start and end times) and picks the show that contains "now."
 3. `AVPlayer` plays the HLS URL. The same player instance is shown in the popover preview and, when you open it, in the floating mini-player window.
 4. If playback fails or stalls, `ReconnectPolicy` waits 1s, 2s, 4s, … up to 30s, and tries again, re-resolving the URL in case it changed. After eight attempts it surfaces an error and stops.
@@ -107,7 +107,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 ## Tests and CI
 
-Unit tests cover URL validation, site parsing (including escaped homepage JSON), override vs discovery vs fallback, audio-variant selection, reconnect backoff, settings storage, and local file logging.
+Unit tests cover URL validation, site parsing (including escaped homepage JSON), discovery vs fallback, reconnect backoff, settings storage, mini-player frame clamping, and local file logging.
 
 CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
 
@@ -115,7 +115,7 @@ CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac
 
 - Zero third-party Swift packages.
 - No secrets, API keys, or tokens in the repo or the app.
-- A custom stream URL must be `https`. Blank means discover from the official site.
+- Playback uses the stream discovered on the official site, or the built-in https fallback. Saved custom-URL and audio-only preferences are removed on launch.
 - The app is not sandboxed in this version so it can write logs under `~/Library/Logs/LotRadio` and open the official site; it does not request camera, microphone, location, or keychain access.
 - No persistence as a login item is installed automatically.
 - Stream discovery only talks to the official site and then to the published playlist host.
