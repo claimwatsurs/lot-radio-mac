@@ -11,3 +11,6 @@ xcuserdata/
 .env
 *.pem
 *.p12
+
+# Requires the GitHub "workflow" OAuth scope to push; canonical copy is Scripts/ci.github-actions.yml
+.github/workflows/

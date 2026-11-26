@@ -109,7 +109,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 Unit tests cover URL validation, site parsing (including escaped homepage JSON), override vs discovery vs fallback, audio-variant selection, reconnect backoff, settings storage, and local file logging.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `swift test` on `macos-latest`, packages the unsigned app, and uploads `LotRadio-unsigned` as a workflow artifact. The repository is private.
+The workflow file lives at `Scripts/ci.github-actions.yml`. Copy it to `.github/workflows/ci.yml` (or grant the `workflow` GitHub OAuth scope so that file can be pushed) to enable Actions. Once enabled, CI runs `swift test` on the included `macos-latest` runner, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository is private. No paid GitHub runners or billing features are used.
 
 ## Security review (v0.1)
 
