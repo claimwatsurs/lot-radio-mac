@@ -5,6 +5,7 @@ import SwiftUI
 final class MiniPlayerChrome: ObservableObject {
     @Published var pointerInside = false
     @Published var adjustingVolume = false
+    @Published var showInfo = false
 }
 
 struct MiniPlayerView: View {
@@ -15,7 +16,20 @@ struct MiniPlayerView: View {
         chrome.pointerInside || chrome.adjustingVolume
     }
 
+    private var accent: Color { Theme.accent(for: model.settings.accentTheme) }
+
     var body: some View {
+        Group {
+            if model.settings.miniLayout == .compact {
+                compactBody
+            } else {
+                videoBody
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: model.settings.miniLayout)
+    }
+
+    private var videoBody: some View {
         ZStack {
             VideoSurface(player: model.player, gravity: .resizeAspect)
 
@@ -34,6 +48,28 @@ struct MiniPlayerView: View {
                     .accessibilityLabel("Keep on top")
                     .help(model.settings.keepMiniPlayerOnTop ? "Stop keeping on top" : "Keep on top")
                     Spacer()
+                    Button {
+                        chrome.showInfo.toggle()
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Show artist and genre")
+                    Button {
+                        model.cycleMiniLayout()
+                    } label: {
+                        Image(systemName: "rectangle.3.group")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Change mini player layout")
                     Button {
                         model.hideMiniPlayer()
                     } label: {
@@ -83,7 +119,7 @@ struct MiniPlayerView: View {
                             chrome.adjustingVolume = editing
                         }
                     )
-                    .tint(Theme.accent)
+                    .tint(accent)
                     .accessibilityLabel("Volume")
 
                     Text(model.nowPlaying?.title ?? "The Lot Radio")
@@ -100,11 +136,76 @@ struct MiniPlayerView: View {
                         endPoint: .bottom
                     )
                 )
+                if model.settings.miniLayout == .videoInfo || chrome.showInfo, let show = model.nowPlaying {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ArtistLine(artists: show.artists)
+                        GenrePills(genres: show.genres, accent: accent)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
+                }
+                themeSwatches
+                    .padding(.bottom, 6)
             }
             .opacity(showControls ? 1 : 0)
             .allowsHitTesting(showControls)
         }
         .animation(.easeInOut(duration: 0.2), value: showControls)
+    }
+
+    private var compactBody: some View {
+        HStack(spacing: 8) {
+            VideoSurface(player: model.player, gravity: .resizeAspect)
+                .frame(width: 72, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.nowPlaying?.title ?? "The Lot Radio")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if let artist = model.nowPlaying?.artists.first {
+                    HStack(spacing: 4) {
+                        Text(artist).font(.system(size: 10)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                        SpotifyFindButton(kind: .artist, query: artist)
+                    }
+                }
+            }
+            Button(action: model.togglePlayback) {
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            Slider(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), in: 0...1)
+                .tint(accent)
+                .frame(width: 80)
+            Button {
+                model.hideMiniPlayer()
+            } label: {
+                Image(systemName: "xmark").foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+
+    private var themeSwatches: some View {
+        HStack(spacing: 6) {
+            ForEach(AccentTheme.allCases, id: \.self) { theme in
+                Button {
+                    model.setAccent(theme)
+                } label: {
+                    Circle()
+                        .fill(Theme.accent(for: theme))
+                        .frame(width: 12, height: 12)
+                        .overlay(
+                            Circle().stroke(Color.white.opacity(model.settings.accentTheme == theme ? 0.9 : 0), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(theme.title)
+            }
+        }
     }
 }
 

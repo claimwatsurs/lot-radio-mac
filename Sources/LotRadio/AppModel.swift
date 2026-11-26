@@ -231,6 +231,7 @@ final class AppModel: ObservableObject {
     /// Called when the player is already visible and should be ordered front again.
     var bringMiniPlayerForward: (() -> Void)?
     var pinChanged: ((Bool) -> Void)?
+    var layoutChanged: ((MiniPlayerLayout) -> Void)?
 
     func showMiniPlayer() {
         let alreadyVisible = isMiniPlayerVisible
@@ -262,6 +263,28 @@ final class AppModel: ObservableObject {
         store.save(settings)
         pinChanged?(on)
         logger.event("miniPlayer.pin", metadata: ["on": String(on)])
+    }
+
+    func setAccent(_ theme: AccentTheme) {
+        var next = settings
+        next.accentTheme = theme
+        settings = next
+        store.save(settings)
+    }
+
+    func cycleMiniLayout() {
+        let all = MiniPlayerLayout.allCases
+        let index = all.firstIndex(of: settings.miniLayout) ?? 0
+        setMiniLayout(all[(index + 1) % all.count])
+    }
+
+    func setMiniLayout(_ layout: MiniPlayerLayout) {
+        var next = settings
+        next.miniLayout = layout
+        settings = next
+        store.save(settings)
+        layoutChanged?(layout)
+        logger.event("miniPlayer.layout", metadata: ["layout": layout.rawValue])
     }
 
     func restoreMiniPlayerIfNeeded() {
@@ -474,12 +497,16 @@ final class AppModel: ObservableObject {
             do {
                 let shows = try await resolver.fetchSchedule()
                 schedule = shows
-                nowPlaying = SiteParsing.currentShow(in: shows, at: Date())
+                let now = Date()
+                nowPlaying = SiteParsing.currentShow(in: shows, at: now)
                 NowPlayingBridge.shared.update()
+                let delay = ScheduleBoard.refreshDelay(shows: shows, now: now)
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                continue
             } catch {
                 logger.error("schedule.refresh", message: error.localizedDescription)
             }
-            try? await Task.sleep(nanoseconds: 120 * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 600 * 1_000_000_000)
         }
     }
 

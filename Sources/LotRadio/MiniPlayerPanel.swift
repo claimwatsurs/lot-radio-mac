@@ -4,10 +4,11 @@ import SwiftUI
 /// Always-on-top, draggable, resizable floating video panel. Borderless, 16:9, no traffic lights.
 @MainActor
 final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
-    static let frameDefaultsKey = "LotRadio.miniPlayerFrame"
     static let aspect = NSSize(width: 16, height: 9)
+    static let compactAspect = NSSize(width: 16, height: 3)
 
     private var panel: NSPanel?
+    private var layout: MiniPlayerLayout = .video
     private weak var model: AppModel?
     private let defaults: UserDefaults
     private let chrome = MiniPlayerChrome()
@@ -43,6 +44,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         }
         stripSystemButtons(panel)
         applyPin(model?.settings.keepMiniPlayerOnTop ?? true, to: panel)
+        applyLayout(model?.settings.miniLayout ?? .video, restoringFrame: true)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         restoreFrame(on: panel)
@@ -81,6 +83,24 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         stripSystemButtons(panel)
         installContent(on: panel)
         return panel
+    }
+
+    func applyLayout(_ layout: MiniPlayerLayout, restoringFrame: Bool = true) {
+        if let panel, self.layout != layout {
+            saveFrame()
+        }
+        self.layout = layout
+        guard let panel else { return }
+        if layout.locksSixteenByNine {
+            panel.contentAspectRatio = Self.aspect
+            panel.minSize = NSSize(width: 320, height: 180)
+        } else {
+            panel.contentAspectRatio = Self.compactAspect
+            panel.minSize = NSSize(width: 320, height: 60)
+        }
+        if restoringFrame {
+            restoreFrame(on: panel)
+        }
     }
 
     func setPinned(_ on: Bool) {
@@ -125,7 +145,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     }
 
     private func restoreFrame(on panel: NSPanel) {
-        guard let raw = defaults.string(forKey: Self.frameDefaultsKey) else {
+        guard let raw = defaults.string(forKey: frameKey()) else {
             placeDefault(panel)
             return
         }
@@ -136,7 +156,8 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         }
         let frame = NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
         let visible = NSScreen.screens.contains { $0.visibleFrame.intersects(frame) }
-        if visible, frame.width >= 320, frame.height >= 180 {
+        let minHeight: CGFloat = layout == .compact ? 56 : 160
+        if visible, frame.width >= 280, frame.height >= minHeight {
             panel.setFrame(frame, display: false)
         } else {
             placeDefault(panel)
@@ -150,11 +171,15 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.setFrameOrigin(origin)
     }
 
+    private func frameKey() -> String {
+        "LotRadio.miniPlayerFrame.\(layout.rawValue)"
+    }
+
     private func saveFrame() {
         guard let panel else { return }
         let frame = panel.frame
         let raw = "\(frame.origin.x),\(frame.origin.y),\(frame.size.width),\(frame.size.height)"
-        defaults.set(raw, forKey: Self.frameDefaultsKey)
+        defaults.set(raw, forKey: frameKey())
     }
 
     func windowDidMove(_ notification: Notification) {

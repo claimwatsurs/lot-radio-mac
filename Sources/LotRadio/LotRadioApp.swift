@@ -28,6 +28,9 @@ struct LotRadioApp: App {
                     model.pinChanged = { [weak appDelegate] pinned in
                         appDelegate?.miniPanel.setPinned(pinned)
                     }
+                    model.layoutChanged = { [weak appDelegate] layout in
+                        appDelegate?.miniPanel.applyLayout(layout)
+                    }
                     model.restoreMiniPlayerIfNeeded()
                 }
         }

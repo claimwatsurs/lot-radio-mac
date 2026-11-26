@@ -6,12 +6,31 @@ struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @State private var pulse = false
     @State private var showAbout = false
+    @State private var tab: PopoverTab = .now
+    @Namespace private var tabPill
+
+    private var accent: Color { Theme.accent(for: model.settings.accentTheme) }
+    private var liveColorToken: Color { Theme.live(for: model.settings.accentTheme) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             header
-            videoPreview
-            controls
+            tabPicker
+            if tab == .now {
+                videoPreview
+                controls
+            } else {
+                videoThumbnail
+                if tab == .schedule {
+                    schedulePage
+                } else {
+                    ShowInfoBlock(
+                        show: model.nowPlaying,
+                        upcoming: ScheduleBoard.nextShow(in: model.schedule, at: Date()),
+                        accent: accent
+                    )
+                }
+            }
         }
         .padding(16)
         .frame(width: 320)
@@ -26,6 +45,22 @@ struct PopoverView: View {
             model.adjustVolume(by: -0.1)
             return .handled
         }
+        .onKeyPress(phases: .down) { press in
+            guard press.modifiers.contains(.command) else { return .ignored }
+            switch press.characters {
+            case "1": select(.now)
+            case "2": select(.schedule)
+            case "3": select(.info)
+            default: return .ignored
+            }
+            return .handled
+        }
+        .gesture(
+            DragGesture(minimumDistance: 40).onEnded { value in
+                if value.translation.width < -48 { stepTab(1) }
+                if value.translation.width > 48 { stepTab(-1) }
+            }
+        )
         .overlay {
             if showAbout {
                 aboutSheet
@@ -35,6 +70,10 @@ struct PopoverView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
+            Image(nsImage: MenuBarIcon.image(isPlaying: model.isPlaying))
+                .renderingMode(.template)
+                .frame(width: 16, height: 16)
+                .foregroundStyle(liveColor)
             Circle()
                 .fill(liveColor)
                 .frame(width: 8, height: 8)
@@ -63,11 +102,86 @@ struct PopoverView: View {
         .animation(.easeInOut(duration: 0.25), value: model.statusLine)
     }
 
+    private var tabPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(PopoverTab.allCases) { item in
+                Button {
+                    select(item)
+                } label: {
+                    Text(item.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(tab == item ? Theme.background : Theme.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background {
+                            if tab == item {
+                                Capsule()
+                                    .fill(accent)
+                                    .matchedGeometryEffect(id: "tab-pill", in: tabPill)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Theme.elevated, in: Capsule())
+    }
+
+    private var videoThumbnail: some View {
+        videoPreview
+            .frame(width: 148)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var schedulePage: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    let days = ScheduleBoard.days(in: model.schedule)
+                    if days.count <= 1 {
+                        Text(days.isEmpty ? "No schedule published." : "Only today is on the homepage.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    ForEach(days) { day in
+                        Text(day.startOfDay.formatted(.dateTime.weekday(.wide).month().day()))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                        ForEach(day.shows) { show in
+                            ScheduleRow(show: show, isLive: model.nowPlaying?.id == show.id, accent: accent)
+                                .id(show.id)
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: 280)
+            .onAppear {
+                if let id = model.nowPlaying?.id {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+        }
+    }
+
+    private func select(_ item: PopoverTab) {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            tab = item
+        }
+    }
+
+    private func stepTab(_ delta: Int) {
+        let all = PopoverTab.allCases
+        guard let index = all.firstIndex(of: tab) else { return }
+        let next = min(max(index + delta, 0), all.count - 1)
+        select(all[next])
+    }
+
     private var liveColor: Color {
         switch model.playbackState {
-        case .playing: return Theme.onAir
-        case .connecting, .reconnecting: return Theme.accent
-        case .failed: return Theme.onAir.opacity(0.45)
+        case .playing: return liveColorToken
+        case .connecting, .reconnecting: return accent
+        case .failed: return liveColorToken.opacity(0.45)
         default: return Theme.muted
         }
     }
@@ -129,8 +243,8 @@ struct PopoverView: View {
                     .font(.system(size: 18, weight: .semibold))
                     .frame(width: 56, height: 56)
                     .foregroundStyle(Theme.background)
-                    .background(Theme.accent, in: Circle())
-                    .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 2)
+                    .background(accent, in: Circle())
+                    .shadow(color: accent.opacity(0.35), radius: 10, y: 2)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
@@ -151,7 +265,7 @@ struct PopoverView: View {
                     get: { model.volume },
                     set: { model.setVolume($0) }
                 ), in: 0...1)
-                .tint(Theme.accent)
+                .tint(accent)
                 .accessibilityLabel("Volume")
                 Text("\(Int((model.volume * 100).rounded()))%")
                     .font(.system(size: 11, design: .monospaced))
@@ -173,6 +287,15 @@ struct PopoverView: View {
                     "Keep on top",
                     systemImage: model.settings.keepMiniPlayerOnTop ? "pin.fill" : "pin"
                 )
+            }
+            Menu("Theme") {
+                ForEach(AccentTheme.allCases, id: \.self) { theme in
+                    Button {
+                        model.setAccent(theme)
+                    } label: {
+                        Label(theme.title, systemImage: model.settings.accentTheme == theme ? "checkmark.circle.fill" : "circle")
+                    }
+                }
             }
             Button("Open thelotradio.com") {
                 NSWorkspace.shared.open(LotRadioCoreLink.site)
@@ -241,6 +364,65 @@ struct PopoverView: View {
                     .stroke(Color.white.opacity(0.08), lineWidth: 1)
             )
         }
+    }
+}
+
+enum PopoverTab: String, CaseIterable, Identifiable {
+    case now, schedule, info
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .now: return "Now"
+        case .schedule: return "Schedule"
+        case .info: return "Info"
+        }
+    }
+}
+
+struct ScheduleRow: View {
+    var show: Show
+    var isLive: Bool
+    var accent: Color
+    @State private var expanded = false
+
+    var body: some View {
+        Button {
+            expanded.toggle()
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(show.timeRangeLabel)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.muted)
+                    Spacer(minLength: 6)
+                    if isLive {
+                        Text("LIVE")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Theme.background)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(accent, in: Capsule())
+                    }
+                }
+                Text(show.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !show.artists.isEmpty {
+                    ArtistLine(artists: show.artists)
+                }
+                GenrePills(genres: show.genres, accent: accent)
+                if expanded, let blurb = show.blurb {
+                    Text(blurb)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -251,7 +251,32 @@ public enum SiteParsing: Sendable {
         }
         guard let start = parseDate(startRaw), let end = parseDate(endRaw) else { return nil }
         let description = item["description"] as? String
-        return Show(id: id, title: title, start: start, end: end, descriptionHTML: description)
+        let explicitArtists = stringList(item["artists"]) + stringList(item["artist"])
+        let explicitGenres = stringList(item["genres"]) + stringList(item["genre"]) + stringList(item["tags"])
+        return Show(
+            id: id,
+            title: title,
+            start: start,
+            end: end,
+            descriptionHTML: description,
+            artists: ShowDetails.artists(title: title, explicit: explicitArtists),
+            genres: ShowDetails.genres(description: description, explicit: explicitGenres),
+            blurb: ShowDetails.blurb(from: description)
+        )
+    }
+
+    private static func stringList(_ value: Any?) -> [String] {
+        if let text = value as? String {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? [] : [trimmed]
+        }
+        if let list = value as? [String] {
+            return list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+        if let list = value as? [Any] {
+            return list.compactMap { $0 as? String }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+        return []
     }
 
     private static let isoFractional: ISO8601DateFormatter = {

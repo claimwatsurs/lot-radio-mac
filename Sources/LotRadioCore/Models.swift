@@ -27,13 +27,28 @@ public struct Show: Equatable, Identifiable, Sendable {
     public var start: Date
     public var end: Date
     public var descriptionHTML: String?
+    public var artists: [String]
+    public var genres: [String]
+    public var blurb: String?
 
-    public init(id: String, title: String, start: Date, end: Date, descriptionHTML: String? = nil) {
+    public init(
+        id: String,
+        title: String,
+        start: Date,
+        end: Date,
+        descriptionHTML: String? = nil,
+        artists: [String] = [],
+        genres: [String] = [],
+        blurb: String? = nil
+    ) {
         self.id = id
         self.title = title
         self.start = start
         self.end = end
         self.descriptionHTML = descriptionHTML
+        self.artists = artists
+        self.genres = genres
+        self.blurb = blurb
     }
 
     public func isOn(at date: Date) -> Bool {

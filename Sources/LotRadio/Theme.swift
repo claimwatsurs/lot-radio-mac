@@ -8,4 +8,22 @@ enum Theme {
     static let good = Color(red: 0.38, green: 0.82, blue: 0.52)
     static let text = Color.white
     static let muted = Color(red: 0.68, green: 0.67, blue: 0.64)
+
+    static func accent(for theme: AccentTheme) -> Color {
+        switch theme {
+        case .lotYellow: return Color(red: 0.93, green: 0.68, blue: 0.28)
+        case .ember: return Color(red: 0.90, green: 0.32, blue: 0.24)
+        case .ocean: return Color(red: 0.29, green: 0.56, blue: 0.89)
+        case .mint: return Color(red: 0.30, green: 0.78, blue: 0.62)
+        case .violet: return Color(red: 0.62, green: 0.45, blue: 0.90)
+        case .mono: return Color(red: 0.86, green: 0.86, blue: 0.88)
+        }
+    }
+
+    static func live(for theme: AccentTheme) -> Color {
+        switch theme {
+        case .mono: return Color(red: 0.95, green: 0.95, blue: 0.96)
+        default: return onAir
+        }
+    }
 }

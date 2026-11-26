@@ -10,6 +10,8 @@ public struct AppSettings: Equatable, Sendable {
     public var keepMiniPlayerOnTop: Bool
     /// Restored on the next launch only if the player was pinned and still open at quit.
     public var reopenPinnedMiniPlayer: Bool
+    public var accentTheme: AccentTheme
+    public var miniLayout: MiniPlayerLayout
 
     public static let `default` = AppSettings(
         overrideStreamURL: "",
@@ -17,7 +19,9 @@ public struct AppSettings: Equatable, Sendable {
         preferAudioOnly: false,
         isMuted: false,
         keepMiniPlayerOnTop: true,
-        reopenPinnedMiniPlayer: false
+        reopenPinnedMiniPlayer: false,
+        accentTheme: .lotYellow,
+        miniLayout: .video
     )
 
     public init(
@@ -26,7 +30,9 @@ public struct AppSettings: Equatable, Sendable {
         preferAudioOnly: Bool = false,
         isMuted: Bool = false,
         keepMiniPlayerOnTop: Bool = true,
-        reopenPinnedMiniPlayer: Bool = false
+        reopenPinnedMiniPlayer: Bool = false,
+        accentTheme: AccentTheme = .lotYellow,
+        miniLayout: MiniPlayerLayout = .video
     ) {
         self.overrideStreamURL = overrideStreamURL
         self.volume = VolumeControl.clamped(volume)
@@ -34,6 +40,8 @@ public struct AppSettings: Equatable, Sendable {
         self.isMuted = isMuted
         self.keepMiniPlayerOnTop = keepMiniPlayerOnTop
         self.reopenPinnedMiniPlayer = reopenPinnedMiniPlayer
+        self.accentTheme = accentTheme
+        self.miniLayout = miniLayout
     }
 
     public var validatedOverride: URL? {
@@ -53,6 +61,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public static let mutedKey = "LotRadio.isMuted"
     public static let keepOnTopKey = "LotRadio.keepMiniPlayerOnTop"
     public static let reopenMiniPlayerKey = "LotRadio.reopenPinnedMiniPlayer"
+    public static let accentKey = "LotRadio.accentTheme"
+    public static let layoutKey = "LotRadio.miniLayout"
 
     private let defaults: UserDefaults
 
@@ -75,7 +85,9 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
             keepMiniPlayerOnTop: defaults.object(forKey: Self.keepOnTopKey) == nil
                 ? true
                 : defaults.bool(forKey: Self.keepOnTopKey),
-            reopenPinnedMiniPlayer: defaults.bool(forKey: Self.reopenMiniPlayerKey)
+            reopenPinnedMiniPlayer: defaults.bool(forKey: Self.reopenMiniPlayerKey),
+            accentTheme: AccentTheme(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .lotYellow,
+            miniLayout: MiniPlayerLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .video
         )
     }
 
@@ -91,6 +103,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         defaults.set(settings.isMuted, forKey: Self.mutedKey)
         defaults.set(settings.keepMiniPlayerOnTop, forKey: Self.keepOnTopKey)
         defaults.set(settings.reopenPinnedMiniPlayer, forKey: Self.reopenMiniPlayerKey)
+        defaults.set(settings.accentTheme.rawValue, forKey: Self.accentKey)
+        defaults.set(settings.miniLayout.rawValue, forKey: Self.layoutKey)
     }
 }
 
