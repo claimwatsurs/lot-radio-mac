@@ -1,61 +1,119 @@
 import AppKit
 import AVFoundation
+import AVKit
 import SwiftUI
 
-/// A rounded AVPlayerLayer hosted in SwiftUI. Shares the app's single AVPlayer.
+/// One AVPlayerLayer for the whole app. Several layers on one player leave the mini player black.
+@MainActor
+final class SharedPlayerLayer {
+    static let shared = SharedPlayerLayer()
+    let layer = AVPlayerLayer()
+    private weak var host: NSView?
+
+    func claim(view: NSView, player: AVPlayer, gravity: AVLayerVideoGravity) {
+        layer.player = player
+        layer.videoGravity = gravity
+        layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+        view.wantsLayer = true
+        if layer.superlayer !== view.layer {
+            layer.removeFromSuperlayer()
+            view.layer?.addSublayer(layer)
+            host = view
+        }
+        layer.frame = view.bounds
+    }
+
+    func releaseIfHost(_ view: NSView) {
+        guard host === view else { return }
+        layer.removeFromSuperlayer()
+        host = nil
+    }
+}
+
+/// The shared picture, or a defined placeholder when the stream has no video frames.
 struct VideoSurface: View {
     let player: AVPlayer
-    var gravity: AVLayerVideoGravity = .resizeAspectFill
+    var gravity: AVLayerVideoGravity = .resizeAspect
+    var showsPlaceholder: Bool = false
 
     var body: some View {
-        if player.currentItem == nil {
+        ZStack {
             Color.black
-        } else {
-            PlayerLayer(player: player, gravity: gravity)
+            if showsPlaceholder || player.currentItem == nil {
+                NoVideoPlaceholder()
+            } else {
+                PlayerLayerHost(player: player, gravity: gravity)
+            }
         }
     }
 }
 
-private struct PlayerLayer: NSViewRepresentable {
+struct NoVideoPlaceholder: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(nsImage: MenuBarIcon.image(isPlaying: false))
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 28, height: 28)
+                .foregroundStyle(Theme.muted)
+            Text("No video in this stream")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.muted)
+        }
+        .accessibilityLabel("No video in this stream")
+    }
+}
+
+private struct PlayerLayerHost: NSViewRepresentable {
     let player: AVPlayer
     var gravity: AVLayerVideoGravity
 
-    func makeNSView(context: Context) -> PlayerView {
-        let view = PlayerView()
-        view.wantsLayer = true
-        view.playerLayer.player = player
-        view.playerLayer.videoGravity = gravity
-        view.playerLayer.backgroundColor = CGColor(gray: 0.05, alpha: 1)
-        view.playerLayer.cornerRadius = 0
-        view.playerLayer.masksToBounds = true
+    func makeNSView(context: Context) -> PlayerHostView {
+        let view = PlayerHostView()
+        view.player = player
+        view.gravity = gravity
         return view
     }
 
-    func updateNSView(_ nsView: PlayerView, context: Context) {
-        if nsView.playerLayer.player !== player {
-            nsView.playerLayer.player = player
-        }
-        nsView.playerLayer.videoGravity = gravity
+    func updateNSView(_ nsView: PlayerHostView, context: Context) {
+        nsView.player = player
+        nsView.gravity = gravity
+        nsView.claim()
     }
 
-    final class PlayerView: NSView {
-        let playerLayer = AVPlayerLayer()
+    final class PlayerHostView: NSView {
+        var player: AVPlayer?
+        var gravity: AVLayerVideoGravity = .resizeAspect
 
-        override init(frame frameRect: NSRect) {
-            super.init(frame: frameRect)
-            wantsLayer = true
-            layer?.addSublayer(playerLayer)
-        }
-
-        required init?(coder: NSCoder) {
-            super.init(coder: coder)
-            wantsLayer = true
-            layer?.addSublayer(playerLayer)
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            claim()
         }
 
         override func layout() {
             super.layout()
-            playerLayer.frame = bounds
+            claim()
+        }
+
+        override func removeFromSuperview() {
+            SharedPlayerLayer.shared.releaseIfHost(self)
+            super.removeFromSuperview()
+        }
+
+        func claim() {
+            guard let player else { return }
+            SharedPlayerLayer.shared.claim(view: self, player: player, gravity: gravity)
         }
     }
+}
+
+struct AirPlayButton: NSViewRepresentable {
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.setRoutePickerButtonColor(.white, for: .normal)
+        picker.setRoutePickerButtonColor(.white, for: .normalHighlighted)
+        return picker
+    }
+
+    func updateNSView(_ nsView: AVRoutePickerView, context: Context) {}
 }

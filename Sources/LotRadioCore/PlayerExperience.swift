@@ -1,0 +1,161 @@
+import Foundation
+
+/// The one ••• menu. Popover, mini player, and full screen all read this list.
+public enum PlayerMenuModel: Sendable {
+    public struct Item: Equatable, Identifiable, Sendable {
+        public enum ID: String, Equatable, Sendable {
+            case share
+            case miniPlayer
+            case theme
+            case layout
+            case dock
+            case shortcut
+            case showInfo
+            case website
+            case about
+            case quit
+        }
+
+        public var id: ID
+        public var title: String
+        public var section: String
+        public var systemImage: String
+    }
+
+    public static func items() -> [Item] {
+        [
+            Item(id: .share, title: "Share", section: "Share", systemImage: "square.and.arrow.up"),
+            Item(id: .miniPlayer, title: "Mini Player", section: "Player", systemImage: "pip"),
+            Item(id: .theme, title: "Theme", section: "Player", systemImage: "paintpalette"),
+            Item(id: .layout, title: "Layout", section: "Player", systemImage: "rectangle.3.group"),
+            Item(id: .dock, title: "Show in Dock", section: "Player", systemImage: "dock.rectangle"),
+            Item(id: .shortcut, title: "Global shortcut", section: "Player", systemImage: "command"),
+            Item(id: .showInfo, title: "Show Info", section: "Lot Radio", systemImage: "info.circle"),
+            Item(id: .website, title: "Open thelotradio.com", section: "Lot Radio", systemImage: "safari"),
+            Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle"),
+            Item(id: .quit, title: "Quit", section: "Quit", systemImage: "power"),
+        ]
+    }
+
+    public static func sections() -> [(name: String, items: [Item])] {
+        var grouped: [(name: String, items: [Item])] = []
+        for item in items() {
+            if let index = grouped.firstIndex(where: { $0.name == item.section }) {
+                grouped[index].items.append(item)
+            } else {
+                grouped.append((item.section, [item]))
+            }
+        }
+        return grouped
+    }
+}
+
+public enum DockLockout: Sendable {
+    public static let refusal = "The menu bar icon isn't visible, so the Dock icon has to stay. Otherwise there would be no way to open Lot Radio."
+
+    public static func canTurnDockOff(menuBarIconOnScreen: Bool) -> Bool {
+        menuBarIconOnScreen
+    }
+}
+
+public enum FullScreenChromeTimer: Sendable {
+    public static let hideAfter: TimeInterval = 2
+
+    public static func isBarVisible(
+        now: Date,
+        lastActivity: Date,
+        hovering: Bool,
+        menuOpen: Bool,
+        voiceOver: Bool
+    ) -> Bool {
+        if voiceOver || hovering || menuOpen { return true }
+        return now.timeIntervalSince(lastActivity) < hideAfter
+    }
+
+    public static func animatesFade(reduceMotion: Bool) -> Bool {
+        !reduceMotion
+    }
+}
+
+public enum OnAirStatus: Equatable, Sendable {
+    case live
+    case restream
+    case offline
+    case reconnecting
+
+    public var title: String {
+        switch self {
+        case .live: return "LIVE"
+        case .restream: return "RESTREAM"
+        case .offline: return "Offline"
+        case .reconnecting: return "Reconnecting…"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .restream: return "Restream"
+        case .offline: return "Offline"
+        case .reconnecting: return "Reconnecting…"
+        case .live: return "Live"
+        }
+    }
+
+    public static func isRestreamTitle(_ title: String?) -> Bool {
+        title?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "RESTREAM"
+    }
+
+    public static func make(isPlaying: Bool, isReconnecting: Bool, showTitle: String?) -> OnAirStatus {
+        if isReconnecting { return .reconnecting }
+        guard isPlaying else { return .offline }
+        return isRestreamTitle(showTitle) ? .restream : .live
+    }
+}
+
+public struct ScheduleListing: Equatable, Identifiable, Sendable {
+    public enum Role: String, Equatable, Sendable {
+        case past
+        case live
+        case upNext
+        case later
+    }
+
+    public var id: String { show.id }
+    public var show: Show
+    public var role: Role
+}
+
+public enum ScheduleBoardListing: Sendable {
+    /// Today's shows in local time: a show that started yesterday and is still on is the live row.
+    /// A single published slot, including a long RESTREAM, stays one row.
+    public static func today(in shows: [Show], at now: Date, calendar: Calendar = .current) -> [ScheduleListing] {
+        let start = calendar.startOfDay(for: now)
+        guard let next = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let live = shows.first { $0.isOn(at: now) }
+        let startedToday = shows.filter { show in
+            show.start >= start && show.start < next && show.id != live?.id
+        }.sorted { $0.start < $1.start }
+        var ordered: [Show] = []
+        if let live { ordered.append(live) }
+        ordered.append(contentsOf: startedToday)
+        var markedUpNext = false
+        return ordered.map { show in
+            if show.id == live?.id {
+                return ScheduleListing(show: show, role: .live)
+            }
+            if show.end <= now {
+                return ScheduleListing(show: show, role: .past)
+            }
+            if !markedUpNext {
+                markedUpNext = true
+                return ScheduleListing(show: show, role: .upNext)
+            }
+            return ScheduleListing(show: show, role: .later)
+        }
+    }
+
+    public static func timeZoneNote(_ timeZone: TimeZone = .current) -> String {
+        let name = timeZone.abbreviation() ?? timeZone.identifier
+        return "Times in \(name)"
+    }
+}

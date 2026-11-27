@@ -1,0 +1,104 @@
+import Foundation
+import XCTest
+@testable import LotRadioCore
+
+final class PlayerExperienceTests: XCTestCase {
+    func testMenuItemsAreStable() {
+        let first = PlayerMenuModel.items().map(\.id)
+        let second = PlayerMenuModel.items().map(\.id)
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first, [
+            .share, .miniPlayer, .theme, .layout, .dock, .shortcut, .showInfo, .website, .about, .quit,
+        ])
+        XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("airplay") })
+        XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("pin") })
+        XCTAssertEqual(PlayerMenuModel.sections().map(\.name), ["Share", "Player", "Lot Radio", "Quit"])
+    }
+
+    func testDockLockoutRefusesHidingBothEntrances() {
+        XCTAssertFalse(DockLockout.canTurnDockOff(menuBarIconOnScreen: false))
+        XCTAssertTrue(DockLockout.canTurnDockOff(menuBarIconOnScreen: true))
+        XCTAssertTrue(DockLockout.refusal.contains("Dock"))
+    }
+
+    func testFullScreenBarAutoHidesUnlessHeld() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(1.9),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
+        XCTAssertFalse(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(2),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
+        XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(9),
+            lastActivity: start,
+            hovering: true,
+            menuOpen: false,
+            voiceOver: false
+        ))
+        XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(9),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: true,
+            voiceOver: false
+        ))
+        XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(9),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: true
+        ))
+        XCTAssertFalse(FullScreenChromeTimer.animatesFade(reduceMotion: true))
+        XCTAssertTrue(FullScreenChromeTimer.animatesFade(reduceMotion: false))
+        XCTAssertEqual(FullScreenChromeTimer.hideAfter, 2)
+    }
+
+    func testSingleRestreamSlotAndMidnightRollover() throws {
+        let html = """
+        <html><script>{"schedule":[
+        {"id":"restream","summary":"RESTREAM","description":"","start":"2026-11-26T14:00:00Z","end":"2026-11-27T04:00:00Z"},
+        {"id":"night","summary":"Night Shift","description":"with Nicola Cruz","start":"2026-11-27T04:00:00Z","end":"2026-11-27T07:00:00Z"},
+        {"id":"morning","summary":"Morning Cycle","description":"","start":"2026-11-27T15:00:00Z","end":"2026-11-27T17:00:00Z"}
+        ]}</script></html>
+        """
+        let shows = SiteParsing.shows(in: html)
+        XCTAssertEqual(shows.map(\.title), ["RESTREAM", "Night Shift", "Morning Cycle"])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: -5 * 3600)!
+        let duringRestream = ISO8601DateFormatter().date(from: "2026-11-26T18:00:00Z")!
+        let restreamDay = ScheduleBoardListing.today(in: shows, at: duringRestream, calendar: calendar)
+        XCTAssertEqual(restreamDay.map(\.show.title), ["RESTREAM"])
+        XCTAssertEqual(restreamDay.first?.role, .live)
+        let afterMidnight = ISO8601DateFormatter().date(from: "2026-11-27T05:00:00Z")!
+        let rolled = ScheduleBoardListing.today(in: shows, at: afterMidnight, calendar: calendar)
+        XCTAssertEqual(rolled.map(\.role), [.live, .upNext])
+        XCTAssertEqual(rolled.map(\.show.title), ["Night Shift", "Morning Cycle"])
+        XCTAssertTrue(OnAirStatus.isRestreamTitle("RESTREAM"))
+        XCTAssertEqual(OnAirStatus.make(isPlaying: true, isReconnecting: false, showTitle: "RESTREAM"), .restream)
+        XCTAssertEqual(OnAirStatus.make(isPlaying: true, isReconnecting: false, showTitle: "Night Shift"), .live)
+        XCTAssertEqual(OnAirStatus.make(isPlaying: false, isReconnecting: true, showTitle: "Night Shift"), .reconnecting)
+    }
+
+    func testVideoVariantPrefersTheLargestPicture() throws {
+        let master = try fixture("master.m3u8")
+        let base = URL(string: "https://live-test.thelotradio.com/live/index.m3u8")!
+        let video = SiteParsing.videoVariantURL(in: master, relativeTo: base)
+        XCTAssertEqual(video?.absoluteString, "https://live-test.thelotradio.com/live/vsource_video/index.m3u8")
+    }
+
+    private func fixture(_ name: String) throws -> String {
+        let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Fixtures")
+            ?? Bundle.module.url(forResource: name, withExtension: nil)
+        return try String(contentsOf: XCTUnwrap(url), encoding: .utf8)
+    }
+}

@@ -45,6 +45,35 @@ public enum SiteParsing: Sendable {
     }
 
     /// Parse an HLS master playlist for a dedicated audio media URI.
+    /// Highest-resolution video rendition in a master playlist. The master often defaults to audio.
+    public static func videoVariantURL(in masterPlaylist: String, relativeTo base: URL) -> URL? {
+        let lines = masterPlaylist.split(whereSeparator: \.isNewline).map(String.init)
+        var bestHeight = -1
+        var best: URL?
+        var index = 0
+        while index < lines.count {
+            let line = lines[index]
+            if line.hasPrefix("#EXT-X-STREAM-INF:"),
+               let height = resolutionHeight(in: line) {
+                var cursor = index + 1
+                while cursor < lines.count {
+                    let candidate = lines[cursor].trimmingCharacters(in: .whitespaces)
+                    if candidate.isEmpty || candidate.hasPrefix("#") {
+                        cursor += 1
+                        continue
+                    }
+                    if let url = URL(string: candidate, relativeTo: base)?.absoluteURL, height > bestHeight {
+                        bestHeight = height
+                        best = url
+                    }
+                    break
+                }
+            }
+            index += 1
+        }
+        return best
+    }
+
     public static func audioVariantURL(in masterPlaylist: String, relativeTo base: URL) -> URL? {
         for line in masterPlaylist.split(whereSeparator: \.isNewline) {
             let s = String(line)
@@ -185,6 +214,12 @@ public enum SiteParsing: Sendable {
             }
         }
         return output
+    }
+
+    private static func resolutionHeight(in line: String) -> Int? {
+        guard let range = line.range(of: "RESOLUTION=") else { return nil }
+        let token = line[range.upperBound...].prefix { $0 != "," && $0 != "\"" }
+        return token.split(separator: "x").last.flatMap { Int($0) }
     }
 
     private static func attribute(named name: String, in line: String) -> String? {

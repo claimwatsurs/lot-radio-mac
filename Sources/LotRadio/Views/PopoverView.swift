@@ -8,10 +8,14 @@ struct PopoverView: View {
     @State private var pulse = false
     @State private var showAbout = false
     @State private var tab: PopoverTab
+    @State private var menuOpen: Bool
+    @State private var menuPage: PlayerMenuPage
     @Namespace private var tabPill
 
-    init(initialTab: PopoverTab = .now) {
+    init(initialTab: PopoverTab = .now, forcedMenu: PlayerMenuPage? = nil) {
         _tab = State(initialValue: initialTab)
+        _menuOpen = State(initialValue: forcedMenu != nil)
+        _menuPage = State(initialValue: forcedMenu ?? .root)
     }
 
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
@@ -21,20 +25,12 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             tabPicker
+            quitKey
             if tab == .now {
                 videoPreview
                 controls
             } else {
-                videoThumbnail
-                if tab == .schedule {
-                    schedulePage
-                } else {
-                    ShowInfoBlock(
-                        show: model.nowPlaying,
-                        upcoming: ScheduleBoard.nextShow(in: model.schedule, at: Date()),
-                        accent: accent
-                    )
-                }
+                schedulePage
             }
         }
         .padding(16)
@@ -50,12 +46,15 @@ struct PopoverView: View {
             model.adjustVolume(by: -0.1)
             return .handled
         }
+        .onKeyPress(.space) {
+            model.togglePlayback()
+            return .handled
+        }
         .onKeyPress(phases: .down) { press in
             guard press.modifiers.contains(.command) else { return .ignored }
             switch press.characters {
             case "1": select(.now)
             case "2": select(.schedule)
-            case "3": select(.info)
             default: return .ignored
             }
             return .handled
@@ -70,44 +69,37 @@ struct PopoverView: View {
             }
         )
         .overlay {
-            if showAbout {
+            if menuOpen {
+                menuLayer
+            } else if showAbout {
                 aboutSheet
             }
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(nsImage: MenuBarIcon.image(isPlaying: model.isPlaying))
-                .renderingMode(.template)
-                .frame(width: 16, height: 16)
-                .foregroundStyle(liveColor)
-            Circle()
-                .fill(liveColor)
-                .frame(width: 8, height: 8)
-                .shadow(color: liveColor.opacity(0.9), radius: pulse && model.isPlaying ? 6 : 0)
-                .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: pulse)
-                .padding(.top, 6)
-                .onAppear { pulse = true }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("THE LOT RADIO")
-                    .font(.system(size: 10, weight: .semibold, design: .default))
-                    .tracking(1.4)
-                    .foregroundStyle(Theme.muted)
-                Text(model.nowPlaying?.title ?? "Live stream")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(2)
-                Text(model.nowPlaying.map(\.timeRangeLabel) ?? model.statusLine)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
-            }
-            Spacer(minLength: 0)
-            overflowMenu
+    private var menuLayer: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.opacity(0.01)
+                .onTapGesture { menuOpen = false }
+            PlayerMenuPanel(page: $menuPage, onMiniPlayer: popOutToMiniPlayer, onClose: { menuOpen = false })
+                .padding(.top, 36)
+                .padding(.trailing, 8)
         }
-        .animation(.easeInOut(duration: 0.25), value: model.nowPlaying?.id)
-        .animation(.easeInOut(duration: 0.25), value: model.statusLine)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(Theme.onAir)
+                .frame(width: 8, height: 8)
+                .accessibilityLabel("Live")
+            Text("THE LOT RADIO")
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(1.4)
+                .foregroundStyle(Theme.muted)
+            Spacer(minLength: 0)
+            PlayerMenuButton(isOpen: $menuOpen)
+        }
     }
 
     private var tabPicker: some View {
@@ -163,21 +155,23 @@ struct PopoverView: View {
     }
 
     private var scheduleList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            let days = ScheduleBoard.days(in: model.schedule)
-            if days.count <= 1 {
-                Text(days.isEmpty ? "No schedule published." : "Only today is on the homepage.")
-                    .font(.system(size: 11))
+        let rows = ScheduleBoardListing.today(in: model.schedule, at: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(ScheduleBoardListing.timeZoneNote())
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.muted)
+            if let error = model.scheduleError, model.schedule.isEmpty {
+                Text(error)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.onAir)
+            } else if rows.isEmpty {
+                Text("No shows on the schedule right now.")
+                    .font(.system(size: 12))
                     .foregroundStyle(Theme.muted)
             }
-            ForEach(days) { day in
-                Text(day.startOfDay.formatted(.dateTime.weekday(.wide).month().day()))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.muted)
-                ForEach(day.shows) { show in
-                    ScheduleRow(show: show, isLive: model.nowPlaying?.id == show.id, accent: accent)
-                        .id(show.id)
-                }
+            ForEach(rows) { row in
+                ScheduleRow(show: row.show, role: row.role, accent: accent)
+                    .id(row.id)
             }
         }
     }
@@ -208,8 +202,17 @@ struct PopoverView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Theme.elevated)
-            VideoSurface(player: model.player, gravity: .resizeAspect)
+            VideoSurface(player: model.player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Button(action: model.togglePlayback) {
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(.black.opacity(0.55), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
         }
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .frame(maxWidth: .infinity)
@@ -257,13 +260,6 @@ struct PopoverView: View {
         )
     }
 
-    private func presentShare() {
-        let message = MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? [])
-        SharePresenter.present(message: message) { reason in
-            model.logger.event("share.fallback", metadata: ["reason": reason])
-        }
-    }
-
     private func revealLogs() {
         let url = FileEventLogger.defaultDirectory()
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -280,20 +276,6 @@ struct PopoverView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
-            Button(action: model.togglePlayback) {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: 56, height: 56)
-                    .foregroundStyle(Theme.background)
-                    .background(accent, in: Circle())
-                    .shadow(color: accent.opacity(0.35), radius: 10, y: 2)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-            .scaleEffect(model.isPlaying ? 1.0 : 0.96)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: model.isPlaying)
-            .frame(maxWidth: .infinity)
-
             HStack(spacing: 8) {
                 Button(action: model.toggleMuted) {
                     Image(systemName: model.settings.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -310,90 +292,20 @@ struct PopoverView: View {
                     ),
                     accent: accent
                 )
-                Text("\(Int((model.volume * 100).rounded()))%")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 36, alignment: .trailing)
+                AirPlayButton()
+                    .frame(width: 28, height: 28)
+                    .accessibilityLabel("AirPlay")
             }
         }
     }
 
-    private var overflowMenu: some View {
-        Group {
-            if releaseScreenshot {
-                overflowLabel
-            } else {
-                overflowItems
-            }
+    private var quitKey: some View {
+        Button("Quit") {
+            model.shutdown()
+            NSApp.terminate(nil)
         }
-    }
-
-    private var overflowLabel: some View {
-        Text("•••")
-            .font(.system(size: 16, weight: .bold))
-            .foregroundStyle(Theme.muted)
-            .frame(width: 28, height: 22)
-            .contentShape(Rectangle())
-            .accessibilityLabel("More")
-    }
-
-    private var overflowItems: some View {
-        Menu {
-            Button("Open Mini Player (Cmd-Shift-L)") {
-                popOutToMiniPlayer()
-            }
-            Toggle("Global shortcut ⌘⇧L", isOn: Binding(
-                get: { model.settings.globalShortcutEnabled },
-                set: { model.setGlobalShortcutEnabled($0) }
-            ))
-            Toggle("Show in Dock", isOn: Binding(
-                get: { model.settings.showsDockIcon },
-                set: { model.setShowsDockIcon($0) }
-            ))
-            Button {
-                model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
-            } label: {
-                Label(
-                    "Keep on top",
-                    systemImage: model.settings.keepMiniPlayerOnTop ? "pin.fill" : "pin"
-                )
-            }
-            Menu("Theme") {
-                ForEach(AccentTheme.allCases, id: \.self) { theme in
-                    Button {
-                        model.setAccent(theme)
-                    } label: {
-                        Label(theme.title, systemImage: model.settings.accentTheme == theme ? "checkmark.circle.fill" : "circle")
-                    }
-                }
-            }
-            Button("Open thelotradio.com") {
-                NSWorkspace.shared.open(LotRadioCoreLink.site)
-            }
-            Button("About Lot Radio Player") {
-                showAbout = true
-            }
-            Button("Share") {
-                presentShare()
-            }
-            Button("Copy Link") {
-                SharePresenter.copyStationLink()
-            }
-            Button("Show logs") {
-                revealLogs()
-            }
-            Divider()
-            Button("Quit") {
-                model.shutdown()
-                NSApp.terminate(nil)
-            }
-            .keyboardShortcut("q", modifiers: .command)
-        } label: {
-            overflowLabel
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .keyboardShortcut("q", modifiers: .command)
+        .hidden()
     }
 
     private var aboutSheet: some View {
@@ -440,61 +352,44 @@ struct PopoverView: View {
 }
 
 enum PopoverTab: String, CaseIterable, Identifiable {
-    case now, schedule, info
+    case now, schedule
     var id: String { rawValue }
     var title: String {
         switch self {
         case .now: return "Now"
         case .schedule: return "Schedule"
-        case .info: return "Info"
         }
     }
 }
 
 struct ScheduleRow: View {
     var show: Show
-    var isLive: Bool
+    var role: ScheduleListing.Role
     var accent: Color
-    @State private var expanded = false
 
     var body: some View {
-        Button {
-            expanded.toggle()
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(show.timeRangeLabel)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                    Spacer(minLength: 6)
-                    if isLive {
-                        Text("LIVE")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Theme.background)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(accent, in: Capsule())
-                    }
-                }
-                Text(show.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if !show.artists.isEmpty {
-                    ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
-                }
-                GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
-                if expanded, let blurb = show.blurb {
-                    Text(blurb)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(show.timeRangeLabel)
+            Text(show.title)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if role == .live {
+                Text("LIVE")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Theme.background)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(accent, in: Capsule())
+            } else if role == .upNext {
+                Text("Up next")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
             }
-            .padding(.vertical, 4)
         }
-        .buttonStyle(.plain)
+        .font(.system(size: 13, weight: .medium).monospacedDigit())
+        .foregroundStyle(role == .past ? Theme.muted.opacity(0.7) : Theme.text)
+        .opacity(role == .past ? 0.45 : 1)
+        .accessibilityLabel("\(show.timeRangeLabel) \(show.title)")
     }
 }
 

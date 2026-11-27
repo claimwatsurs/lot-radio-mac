@@ -8,10 +8,15 @@ import SwiftUI
 final class FullScreenPlayerController: NSObject {
     static let shared = FullScreenPlayerController()
 
+    private weak var model: AppModel?
     private var window: NSWindow?
     private var escapeMonitor: Any?
     private var savedPresentation: NSApplication.PresentationOptions?
     private weak var hiddenMini: NSWindow?
+
+    func bind(_ model: AppModel) {
+        self.model = model
+    }
 
     func toggle(player: AVPlayer, onTogglePlayback: @escaping () -> Void, screen: NSScreen? = nil) {
         if window?.isVisible == true {
@@ -42,9 +47,15 @@ final class FullScreenPlayerController: NSObject {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.title = ""
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: FullScreenVideo(player: player, onTogglePlayback: onTogglePlayback) { [weak self] in
+        let video = FullScreenVideo(player: player, onTogglePlayback: onTogglePlayback) { [weak self] in
             self?.exitFullScreen()
-        })
+        }
+        let host: NSView
+        if let model {
+            host = NSHostingView(rootView: video.environmentObject(model))
+        } else {
+            host = NSHostingView(rootView: video.environmentObject(AppModel()))
+        }
         window.contentView = host
         window.setFrame(frame, display: true)
         hideMiniPlayerWhileFullScreen()
@@ -89,12 +100,19 @@ final class FullScreenPlayerController: NSObject {
 }
 
 struct FullScreenVideo: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let player: AVPlayer
     var controlsVisible: Bool
     var onTogglePlayback: () -> Void
     var onExit: () -> Void
-    @State private var hovering: Bool
-    @State private var playing = false
+    @State private var hovering = false
+    @State private var lastActivity = Date()
+    @State private var now = Date()
+    @State private var menuOpen = false
+    @State private var menuPage: PlayerMenuPage = .root
+    @State private var cursorHidden = false
 
     init(
         player: AVPlayer,
@@ -109,48 +127,88 @@ struct FullScreenVideo: View {
         _hovering = State(initialValue: controlsVisible)
     }
 
+    private var barVisible: Bool {
+        controlsVisible || FullScreenChromeTimer.isBarVisible(
+            now: now,
+            lastActivity: lastActivity,
+            hovering: hovering,
+            menuOpen: menuOpen,
+            voiceOver: voiceOver
+        )
+    }
+
     var body: some View {
         ZStack {
             Color.black
-            VideoSurface(player: player, gravity: .resizeAspect)
+            VideoSurface(player: player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
             VStack {
-                HStack {
-                    Spacer()
-                    Button(action: onExit) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Leave full screen")
-                    .padding(16)
-                }
                 Spacer()
-                HStack {
-                    Button(action: onTogglePlayback) {
-                        Image(systemName: playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
+                if menuOpen {
+                    HStack {
+                        Spacer()
+                        PlayerMenuPanel(page: $menuPage, onMiniPlayer: { model.showMiniPlayer() }, onClose: { menuOpen = false })
+                            .padding(12)
                     }
-                    .buttonStyle(.plain)
-                    Spacer()
                 }
-                .padding(20)
-                .background(
-                    LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                )
+                bottomBar
+                    .opacity(barVisible ? 1 : 0)
+                    .animation(FullScreenChromeTimer.animatesFade(reduceMotion: reduceMotion) ? .easeInOut(duration: 0.2) : nil, value: barVisible)
             }
-            .opacity(hovering || controlsVisible ? 1 : 0)
-            .animation(.easeInOut(duration: 0.2), value: hovering)
         }
-        .onTapGesture(count: 2) { onExit() }
-        .onHover { hovering = $0 }
-        .onReceive(player.publisher(for: \.timeControlStatus)) { status in
-            playing = status == .playing
+        .onHover { hovering = $0; noteActivity() }
+        .onContinuousHover { _ in noteActivity() }
+        .onKeyPress(phases: .down) { press in
+            if press.key == .escape {
+                if menuOpen {
+                    if menuPage != .root { menuPage = .root } else { menuOpen = false }
+                } else {
+                    onExit()
+                }
+                return .handled
+            }
+            if !menuOpen { noteActivity() }
+            return .ignored
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                now = Date()
+                let hideCursor = !barVisible && !voiceOver
+                if hideCursor != cursorHidden {
+                    if hideCursor { NSCursor.hide() } else { NSCursor.unhide() }
+                    cursorHidden = hideCursor
+                }
+            }
         }
         .ignoresSafeArea()
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 16) {
+            Button(action: onTogglePlayback) {
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: Theme.accentColor(for: model.settings.accentTheme))
+                .frame(width: 120)
+            AirPlayButton().frame(width: 28, height: 28).accessibilityLabel("AirPlay")
+            PlayerMenuButton(isOpen: $menuOpen)
+            Button(action: onExit) {
+                Image(systemName: "xmark")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Leave full screen")
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .background(.black.opacity(0.55))
+        .onHover { hovering = $0 }
+    }
+
+    private func noteActivity() {
+        lastActivity = Date()
+        now = Date()
     }
 }

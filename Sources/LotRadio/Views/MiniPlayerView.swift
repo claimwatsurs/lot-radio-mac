@@ -13,6 +13,8 @@ struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var chrome: MiniPlayerChrome
     @FocusState private var compactFullScreenFocused: Bool
+    @State private var menuOpen = false
+    @State private var menuPage: PlayerMenuPage = .root
 
     private var showControls: Bool {
         chrome.pointerInside || chrome.adjustingVolume
@@ -31,6 +33,12 @@ struct MiniPlayerView: View {
         .animation(.easeInOut(duration: 0.25), value: model.settings.miniLayout)
         .contextMenu {
             Button("Full Screen") { toggleFullScreen() }
+        }
+        .overlay(alignment: .topTrailing) {
+            if menuOpen {
+                PlayerMenuPanel(page: $menuPage, onMiniPlayer: { model.showMiniPlayer() }, onClose: { menuOpen = false })
+                    .padding(8)
+            }
         }
         .overlay(alignment: .top) {
             if model.showMenuBarHint {
@@ -57,204 +65,99 @@ struct MiniPlayerView: View {
     }
 
     private var videoBody: some View {
-        ZStack {
-            VideoSurface(player: model.player, gravity: .resizeAspect)
-                .onTapGesture(count: 2) {
-                    toggleFullScreen()
-                }
-
-            VStack {
-                HStack {
-                    Button {
-                        model.setKeepMiniPlayerOnTop(!model.settings.keepMiniPlayerOnTop)
-                    } label: {
-                        Image(systemName: model.settings.keepMiniPlayerOnTop ? "pin.fill" : "pin")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Keep on top")
-                    .help(model.settings.keepMiniPlayerOnTop ? "Stop keeping on top" : "Keep on top")
-                    Spacer()
-                    Button {
-                        chrome.showInfo.toggle()
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Show artist and genre")
-                    Button {
-                        toggleFullScreen()
-                    } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Full screen")
-                    Button {
-                        model.cycleMiniLayout()
-                    } label: {
-                        Image(systemName: "rectangle.3.group")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Change mini player layout")
-                    Button {
-                        model.hideMiniPlayer()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
-                }
-                .padding(10)
-                Spacer()
-            }
-            .opacity(showControls ? 1 : 0)
-            .allowsHitTesting(showControls)
-
-            VStack {
-                Spacer()
-                HStack(spacing: 10) {
-                    Button(action: model.togglePlayback) {
-                        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-
-                    Button(action: model.toggleMuted) {
-                        Image(systemName: model.settings.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                            .font(.system(size: 12, weight: .medium))
-                            .frame(width: 22, height: 22)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .accessibilityLabel(model.settings.isMuted ? "Unmute" : "Mute")
-
-                    Button {
-                        let message = MediaSearch.shareMessage(showTitle: model.nowPlaying?.title, artists: model.nowPlaying?.artists ?? [])
-                        SharePresenter.present(message: message) { reason in
-                            model.logger.event("share.fallback", metadata: ["reason": reason])
-                        }
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Share")
-
-                    VolumeBar(
-                        value: Binding(
-                            get: { model.volume },
-                            set: { model.setVolume($0) }
-                        ),
-                        accent: accent,
-                        onEditingChanged: { editing in
-                            chrome.adjustingVolume = editing
-                        }
-                    )
-
-                    Text(model.nowPlaying?.title ?? "The Lot Radio")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.55)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                if model.settings.miniLayout == .videoInfo || chrome.showInfo, let show = model.nowPlaying {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ArtistLine(artists: show.artists, showTitle: show.title, showPage: show.pageURL)
-                        GenrePills(genres: show.genres, accent: accent, showTitle: show.title, showPage: show.pageURL)
-                        ShareRow(show: show)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
-                }
-                themeSwatches
-                    .padding(.bottom, 6)
-            }
-            .opacity(showControls ? 1 : 0)
-            .allowsHitTesting(showControls)
+        VStack(spacing: 0) {
+            VideoSurface(player: model.player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .onTapGesture(count: 2) { toggleFullScreen() }
+            statusStrip
+            bottomBar
         }
-        .animation(.easeInOut(duration: 0.2), value: showControls)
+        .background(Color.black)
     }
 
     private var compactBody: some View {
-        HStack(spacing: 8) {
-            VideoSurface(player: model.player, gravity: .resizeAspect)
-                .frame(width: 72, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        VStack(spacing: 0) {
+            statusStrip
+            bottomBar
+        }
+        .background(Color.black)
+    }
+
+    private var statusStrip: some View {
+        let status = OnAirStatus.make(
+            isPlaying: model.isPlaying,
+            isReconnecting: {
+                if case .reconnecting = model.playbackState { return true }
+                return false
+            }(),
+            showTitle: model.nowPlaying?.title
+        )
+        return HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.nowPlaying?.title ?? "The Lot Radio")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                if let show = model.nowPlaying, let artist = show.artists.first {
-                    ArtistLine(
-                        artists: [artist],
-                        showTitle: show.title,
-                        showPage: show.pageURL,
-                        font: .system(size: 10),
-                        color: .white.opacity(0.8)
-                    )
-                }
+                Text(status.subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
             }
-            Button {
-                toggleFullScreen()
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 16, height: 16)
-                    .opacity(chrome.pointerInside || compactFullScreenFocused ? 1 : 0)
-            }
-            .buttonStyle(.plain)
-            .focusable()
-            .focused($compactFullScreenFocused)
-            .accessibilityLabel("Full screen")
-            Button(action: model.togglePlayback) {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
-            VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: accent)
-                .frame(width: 80)
-            Button {
-                model.hideMiniPlayer()
-            } label: {
-                Image(systemName: "xmark").foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            Text(status.title)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(status == .live ? Color.black : .white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(statusColor(status), in: Capsule())
+                .accessibilityLabel(status.title)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .onChange(of: status) { _, newValue in
+            AccessibilityNotification.Announcement(newValue.title).post()
+        }
+    }
+
+    private func statusColor(_ status: OnAirStatus) -> Color {
+        switch status {
+        case .live: return Color(red: 0.35, green: 0.78, blue: 0.42)
+        case .restream: return accent
+        case .offline: return Color.gray.opacity(0.7)
+        case .reconnecting: return Color.gray.opacity(0.85)
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Button(action: toggleFullScreen) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .accessibilityLabel("Full screen")
+            Spacer()
+            Button(action: model.togglePlayback) {
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+            Spacer()
+            VolumeBar(
+                value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
+                accent: accent
+            )
+            .frame(width: 90)
+            AirPlayButton()
+                .frame(width: 28, height: 28)
+                .accessibilityLabel("AirPlay")
+            PlayerMenuButton(isOpen: $menuOpen)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
     }
 
     private func toggleFullScreen() {

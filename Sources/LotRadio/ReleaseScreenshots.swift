@@ -16,16 +16,18 @@ enum ReleaseScreenshots {
             model.playbackState = .playing
             model.volume = 0.72
 
+            try render("popover-now.png", directory: directory, width: 320, view: popover(.now, model: model))
             try render("popover-schedule.png", directory: directory, width: 320, view: popover(.schedule, model: model))
+            try render("mini-player.png", directory: directory, size: CGSize(width: 480, height: 400), view: mini(model: model, layout: .video))
+            try render("menu.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .root).environmentObject(model))
+            try render("share-panel.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .share).environmentObject(model))
+            try render("info-sheet.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .info).environmentObject(model))
             try render(
-                "popover-info.png",
+                "fullscreen-bar.png",
                 directory: directory,
-                width: 320,
-                view: popover(.info, model: model).environment(\.revealedLinkName, "Nicola Cruz")
+                size: CGSize(width: 960, height: 540),
+                view: FullScreenVideo(player: model.player, controlsVisible: true, onTogglePlayback: {}, onExit: {}).environmentObject(model)
             )
-            try render("links-menu.png", directory: directory, width: 320, view: linksMenu(show: shows.live))
-            try render("mini-video-info.png", directory: directory, size: CGSize(width: 480, height: 270), view: mini(model: model, layout: .videoInfo))
-            try render("mini-compact.png", directory: directory, size: CGSize(width: 440, height: 64), view: mini(model: model, layout: .compact))
             fputs("release screenshots written to \(directory.path)\n", stderr)
         } catch {
             fputs("screenshots: \(error)\n", stderr)

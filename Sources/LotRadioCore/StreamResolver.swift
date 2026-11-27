@@ -41,6 +41,13 @@ public struct StreamResolver: Sendable {
         }
     }
 
+    public func videoRendition(for masterURL: URL) async -> URL? {
+        guard let playlist = try? await fetchString(masterURL, accept: "application/vnd.apple.mpegurl,application/x-mpegURL,text/plain") else {
+            return nil
+        }
+        return SiteParsing.videoVariantURL(in: playlist, relativeTo: masterURL)
+    }
+
     public func fetchSchedule() async throws -> [Show] {
         let html = try await fetchString(siteURL, accept: "text/html,application/xhtml+xml")
         return SiteParsing.shows(in: html)

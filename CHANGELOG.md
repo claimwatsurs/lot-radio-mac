@@ -5,6 +5,21 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-11-27
+
+### Changed
+
+- One ••• menu, the same in the popover, mini player, and full screen. Share, copy link, theme, layout, dock, shortcut, show info, the website, about, and quit live there. Pin and Keep on top are gone.
+- The popover is Now and Schedule. The live dot sits next to THE LOT RADIO. Now puts play, AirPlay, and volume on the video card. Schedule is the day's list in local time.
+- The mini player is a normal window: 16:9 video, a status line, and a bottom bar with full screen, play, volume, AirPlay, and the menu.
+- Full screen letterboxes the picture and fades a bottom bar after about two seconds.
+- One video layer is shared, and a master playlist that starts on audio is switched to the video rendition. If there is still no picture, the player shows "No video in this stream".
+- Turning the Dock icon off is refused while the menu-bar icon is hidden.
+
+The schedule is read from the `schedule` array embedded in the public homepage at thelotradio.com (`id`, `summary`, `start`, `end`). A single RESTREAM such as 9:00 AM–11:00 PM is one object in that array.
+
+Screenshots are in `docs/screenshots/0.3.4/`.
+
 ## [0.3.3] - 2026-11-26
 
 ### Fixed
@@ -101,7 +116,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...HEAD
+[0.3.4]: https://github.com/claimwatsurs/lot-radio-mac/compare/ce6045a...HEAD
+[0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...ce6045a
 [0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...4562504
 [0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...a6b3273
 [0.3.0]: https://github.com/claimwatsurs/lot-radio-mac/compare/f1f5b8d...1ffd9dd

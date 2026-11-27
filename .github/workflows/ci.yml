@@ -33,17 +33,17 @@ jobs:
 
       - name: Render release screenshots
         run: |
-          out="docs/screenshots/0.3.2"
+          out="docs/screenshots/0.3.4"
           mkdir -p "$out"
           swift run --disable-sandbox LotRadio --screenshots "$out"
           find "$out" -name '*.png' -print
-          test "$(find "$out" -name '*.png' | wc -l | tr -d ' ')" -ge 5
+          test "$(find "$out" -name '*.png' | wc -l | tr -d ' ')" -ge 7
 
       - name: Upload release screenshots
         uses: actions/upload-artifact@v4
         with:
           name: release-screenshots
-          path: docs/screenshots/0.3.2/*.png
+          path: docs/screenshots/0.3.4/*.png
           if-no-files-found: error
           retention-days: 14
 

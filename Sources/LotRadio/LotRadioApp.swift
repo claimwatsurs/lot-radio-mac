@@ -4,7 +4,7 @@ import LotRadioCore
 import SwiftUI
 
 enum LotRadioVersion {
-    static let marketing = "0.3.3"
+    static let marketing = "0.3.4"
 }
 
 @main
@@ -12,7 +12,7 @@ enum LotRadioMain {
     static func main() {
         let args = CommandLine.arguments
         if let flag = args.firstIndex(of: "--screenshots") {
-            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.2"
+            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.4"
             MainActor.assumeIsolated {
                 ReleaseScreenshots.render(to: URL(fileURLWithPath: path, isDirectory: true))
             }
@@ -81,10 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func attach(model: AppModel) {
         self.model = model
         if let pendingHotKeyError {
+            model.hotkeyNotice = "Cmd-Shift-L didn't register. Another app may be using it."
             model.logger.error("hotkey.register", message: pendingHotKeyError, stack: nil)
             self.pendingHotKeyError = nil
         }
         applyGlobalShortcut(model.settings.globalShortcutEnabled)
+        FullScreenPlayerController.shared.bind(model)
         if hotKeyRef != nil, !loggedHotKey {
             loggedHotKey = true
             model.logger.event("hotkey.registered", metadata: ["keys": "cmd-shift-l", "enabled": "true"])
@@ -210,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             noteHotKeyFailure("RegisterEventHotKey failed (\(status))")
         } else if let model, !loggedHotKey {
             loggedHotKey = true
+            model.hotkeyNotice = nil
             model.logger.event("hotkey.registered", metadata: ["keys": "cmd-shift-l", "enabled": "true"])
         }
     }
@@ -235,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 menuBarSideAreas: sides
             )
         } ?? false
+        model.menuBarIconOnScreen = window != nil && onScreen
         let open = StatusItemVisibility.shouldOpenPlayer(buttonFound: window != nil, buttonOnScreen: onScreen)
         model.logger.event("statusItem.check", metadata: [
             "found": String(window != nil),
@@ -301,6 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func noteHotKeyFailure(_ message: String) {
         if let model {
+            model.hotkeyNotice = "Cmd-Shift-L didn't register. Another app may be using it."
             model.logger.error("hotkey.register", message: message, stack: nil)
         } else {
             pendingHotKeyError = message

@@ -55,7 +55,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             installContent(on: panel)
         }
         stripSystemButtons(panel)
-        applyPin(model?.settings.keepMiniPlayerOnTop ?? true, to: panel)
+        applyWindowLevel(to: panel)
         applyLayout(model?.settings.miniLayout ?? .video, restoringFrame: true)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -89,7 +89,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.contentAspectRatio = Self.aspect
         panel.minSize = NSSize(width: 320, height: 180)
-        applyPin(true, to: panel)
+        applyWindowLevel(to: panel)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         stripSystemButtons(panel)
@@ -117,17 +117,13 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
 
     func setPinned(_ on: Bool) {
         guard let panel else { return }
-        applyPin(on, to: panel)
+        applyWindowLevel(to: panel)
+        _ = on
     }
 
-    private func applyPin(_ on: Bool, to panel: NSPanel) {
-        if on {
-            panel.level = .floating
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        } else {
-            panel.level = .normal
-            panel.collectionBehavior = [.moveToActiveSpace]
-        }
+    private func applyWindowLevel(to panel: NSPanel) {
+        panel.level = .normal
+        panel.collectionBehavior = [.moveToActiveSpace]
     }
 
     private func installContent(on panel: NSPanel) {

@@ -24,6 +24,11 @@ final class AppModel: ObservableObject {
     @Published var isMiniPlayerVisible = false
     @Published var schedule: [Show] = []
     @Published var showMenuBarHint = false
+    @Published var scheduleError: String?
+    @Published var videoMissing = false
+    @Published var hotkeyNotice: String?
+    @Published var dockRefusal: String?
+    @Published var menuBarIconOnScreen = true
 
     let player = AVPlayer()
     let logger: any EventLogging
@@ -46,6 +51,8 @@ final class AppModel: ObservableObject {
     private var didShutdown = false
     private var isTerminating = false
     private var didRestoreMiniPlayer = false
+    private var videoCheckTask: Task<Void, Never>?
+    private var triedVideoVariant = false
 
     var isPlaying: Bool {
         if case .playing = playbackState { return true }
@@ -268,6 +275,12 @@ final class AppModel: ObservableObject {
     }
 
     func setShowsDockIcon(_ on: Bool) {
+        if !on && !DockLockout.canTurnDockOff(menuBarIconOnScreen: menuBarIconOnScreen) {
+            dockRefusal = DockLockout.refusal
+            logger.event("dockIcon.refused")
+            return
+        }
+        dockRefusal = nil
         var next = settings
         next.showsDockIcon = on
         settings = next
@@ -396,6 +409,7 @@ final class AppModel: ObservableObject {
         case .playing:
             reconnectAttempt = 0
             playbackState = .playing
+            scheduleVideoCheck()
         case .paused:
             if case .connecting = playbackState { break }
             if case .reconnecting = playbackState { break }
@@ -526,6 +540,7 @@ final class AppModel: ObservableObject {
             do {
                 let shows = try await resolver.fetchSchedule()
                 schedule = shows
+                scheduleError = nil
                 let now = Date()
                 nowPlaying = SiteParsing.currentShow(in: shows, at: now)
                 NowPlayingBridge.shared.update()
@@ -533,10 +548,52 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 continue
             } catch {
+                scheduleError = error.localizedDescription
                 logger.error("schedule.refresh", message: error.localizedDescription)
             }
             try? await Task.sleep(nanoseconds: 600 * 1_000_000_000)
         }
+    }
+
+    private func scheduleVideoCheck() {
+        videoCheckTask?.cancel()
+        videoCheckTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard let self, self.isPlaying else { return }
+            await self.promoteVideoIfNeeded()
+        }
+    }
+
+    /// The master playlist defaults to an audio rendition, so the picture stays black until we select video.
+    private func promoteVideoIfNeeded() async {
+        let size = player.currentItem?.presentationSize ?? .zero
+        guard size == .zero else {
+            videoMissing = false
+            return
+        }
+        guard !triedVideoVariant, let current = resolved?.url else {
+            videoMissing = true
+            logger.event("video.missing", metadata: ["reason": "no frames"])
+            return
+        }
+        triedVideoVariant = true
+        if current.path.contains("vsource_video") {
+            videoMissing = true
+            logger.event("video.missing", metadata: ["reason": "variant has no frames"])
+            return
+        }
+        guard let video = await resolver.videoRendition(for: current), video != current else {
+            videoMissing = true
+            logger.event("video.missing", metadata: ["reason": "no video rendition"])
+            return
+        }
+        logger.event("video.fallback", metadata: ["url": video.absoluteString])
+        attach(url: video)
+        applyOutput()
+        player.play()
+        try? await Task.sleep(nanoseconds: 5_000_000_000)
+        let again = player.currentItem?.presentationSize ?? .zero
+        videoMissing = again == .zero
     }
 
     private var phase: PlaybackPhase {
