@@ -110,13 +110,15 @@ struct PlayerMenuPanel: View {
                 Spacer(minLength: 0)
                 if item.id == .miniPlayer {
                     Text("⌘⇧L")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.muted)
+                        .accessibilityLabel("Command Shift L")
                 }
                 if item.id == .quit {
                     Text("⌘Q")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.muted)
+                        .accessibilityLabel("Command Q")
                 }
             }
             .foregroundStyle(Theme.text)
