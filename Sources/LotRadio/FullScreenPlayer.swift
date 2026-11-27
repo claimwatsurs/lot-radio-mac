@@ -216,7 +216,7 @@ struct FullScreenVideo: View {
             .buttonStyle(.plain)
             VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: Theme.accentColor(for: model.settings.accentTheme))
                 .frame(width: 120)
-            AirPlayButton().frame(width: 28, height: 28).accessibilityLabel("AirPlay")
+            AirPlayControl()
             PlayerMenuButton(isOpen: $menuOpen)
             Button(action: onExit) {
                 Image(systemName: "xmark")

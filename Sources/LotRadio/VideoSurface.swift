@@ -107,6 +107,25 @@ private struct PlayerLayerHost: NSViewRepresentable {
     }
 }
 
+struct AirPlayControl: View {
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
+
+    var body: some View {
+        Group {
+            if releaseScreenshot {
+                Image(systemName: "airplayaudio")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+            } else {
+                AirPlayButton()
+                    .frame(width: 28, height: 28)
+            }
+        }
+        .accessibilityLabel("AirPlay")
+    }
+}
+
 struct AirPlayButton: NSViewRepresentable {
     func makeNSView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()

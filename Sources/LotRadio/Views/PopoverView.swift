@@ -281,9 +281,7 @@ struct PopoverView: View {
                     ),
                     accent: accent
                 )
-                AirPlayButton()
-                    .frame(width: 28, height: 28)
-                    .accessibilityLabel("AirPlay")
+                AirPlayControl()
             }
         }
     }

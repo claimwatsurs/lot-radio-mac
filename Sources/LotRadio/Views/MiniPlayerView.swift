@@ -151,9 +151,7 @@ struct MiniPlayerView: View {
                 accent: accent
             )
             .frame(width: 90)
-            AirPlayButton()
-                .frame(width: 28, height: 28)
-                .accessibilityLabel("AirPlay")
+            AirPlayControl()
             PlayerMenuButton(isOpen: $menuOpen)
         }
         .padding(.horizontal, 8)

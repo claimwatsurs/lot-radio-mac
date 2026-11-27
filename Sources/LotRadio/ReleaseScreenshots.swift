@@ -19,9 +19,9 @@ enum ReleaseScreenshots {
             try render("popover-now.png", directory: directory, width: 320, view: popover(.now, model: model))
             try render("popover-schedule.png", directory: directory, width: 320, view: popover(.schedule, model: model))
             try render("mini-player.png", directory: directory, size: CGSize(width: 480, height: 400), view: mini(model: model, layout: .video))
-            try render("menu.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .root).environmentObject(model))
-            try render("share-panel.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .share).environmentObject(model))
-            try render("info-sheet.png", directory: directory, width: 320, view: PopoverView(initialTab: .now, forcedMenu: .info).environmentObject(model))
+            try render("menu.png", directory: directory, width: 280, view: menuPanel(.root, model: model))
+            try render("share-panel.png", directory: directory, width: 280, view: menuPanel(.share, model: model))
+            try render("info-sheet.png", directory: directory, width: 280, view: menuPanel(.info, model: model))
             try render(
                 "fullscreen-bar.png",
                 directory: directory,
@@ -33,6 +33,14 @@ enum ReleaseScreenshots {
             fputs("screenshots: \(error)\n", stderr)
             exit(1)
         }
+    }
+
+    private static func menuPanel(_ page: PlayerMenuPage, model: AppModel) -> some View {
+        PlayerMenuPanel(page: .constant(page), onMiniPlayer: {}, onClose: {})
+            .environmentObject(model)
+            .padding(16)
+            .frame(maxWidth: .infinity)
+            .background(Theme.background)
     }
 
     private static func popover(_ tab: PopoverTab, model: AppModel) -> some View {
