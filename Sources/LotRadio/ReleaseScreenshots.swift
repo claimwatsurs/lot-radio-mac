@@ -26,7 +26,7 @@ enum ReleaseScreenshots {
                 "fullscreen-bar.png",
                 directory: directory,
                 size: CGSize(width: 960, height: 540),
-                view: FullScreenVideo(player: model.player, controlsVisible: true, onTogglePlayback: {}, onExit: {}).environmentObject(model)
+                view: FullScreenVideo(player: model.player, controlsVisible: true, escapeRelay: FullScreenEscapeRelay(), onTogglePlayback: {}, onExit: {}).environmentObject(model)
             )
             fputs("release screenshots written to \(directory.path)\n", stderr)
         } catch {

@@ -135,7 +135,7 @@ struct FullScreenVideo: View {
     init(
         player: AVPlayer,
         controlsVisible: Bool = false,
-        escapeRelay: FullScreenEscapeRelay = FullScreenEscapeRelay(),
+        escapeRelay: FullScreenEscapeRelay,
         onTogglePlayback: @escaping () -> Void,
         onExit: @escaping () -> Void
     ) {
