@@ -5,7 +5,6 @@ import AppKit
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.releaseScreenshot) private var releaseScreenshot
-    @State private var pulse = false
     @State private var showAbout = false
     @State private var tab: PopoverTab
     @State private var menuOpen: Bool
@@ -19,7 +18,6 @@ struct PopoverView: View {
     }
 
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
-    private var liveColorToken: Color { Theme.live(for: model.settings.accentTheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -187,15 +185,6 @@ struct PopoverView: View {
         guard let index = all.firstIndex(of: tab) else { return }
         let next = min(max(index + delta, 0), all.count - 1)
         select(all[next])
-    }
-
-    private var liveColor: Color {
-        switch model.playbackState {
-        case .playing: return liveColorToken
-        case .connecting, .reconnecting: return accent
-        case .failed: return liveColorToken.opacity(0.45)
-        default: return Theme.muted
-        }
     }
 
     private var videoPreview: some View {

@@ -77,8 +77,9 @@ final class PlayerExperienceTests: XCTestCase {
         calendar.timeZone = TimeZone(secondsFromGMT: -5 * 3600)!
         let duringRestream = ISO8601DateFormatter().date(from: "2026-11-26T18:00:00Z")!
         let restreamDay = ScheduleBoardListing.today(in: shows, at: duringRestream, calendar: calendar)
-        XCTAssertEqual(restreamDay.map(\.show.title), ["RESTREAM"])
-        XCTAssertEqual(restreamDay.first?.role, .live)
+        XCTAssertEqual(restreamDay.map(\.show.title), ["RESTREAM", "Night Shift"])
+        XCTAssertEqual(restreamDay.map(\.role), [.live, .upNext])
+        XCTAssertEqual(shows.filter { $0.title == "RESTREAM" }.count, 1)
         let afterMidnight = ISO8601DateFormatter().date(from: "2026-11-27T05:00:00Z")!
         let rolled = ScheduleBoardListing.today(in: shows, at: afterMidnight, calendar: calendar)
         XCTAssertEqual(rolled.map(\.role), [.live, .upNext])
