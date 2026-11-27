@@ -1,14 +1,22 @@
 import AppKit
 import AVFoundation
 import Combine
+import LotRadioCore
 import SwiftUI
 
 /// A black full-screen window on the same AVPlayer. Closing it does not stop audio.
+@MainActor
+final class FullScreenEscapeRelay: ObservableObject {
+    @Published var closeRequest = 0
+    var menuOpen = false
+}
+
 @MainActor
 final class FullScreenPlayerController: NSObject {
     static let shared = FullScreenPlayerController()
 
     private weak var model: AppModel?
+    let escapeRelay = FullScreenEscapeRelay()
     private var window: NSWindow?
     private var escapeMonitor: Any?
     private var savedPresentation: NSApplication.PresentationOptions?
@@ -47,7 +55,12 @@ final class FullScreenPlayerController: NSObject {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.title = ""
         window.isReleasedWhenClosed = false
-        let video = FullScreenVideo(player: player, onTogglePlayback: onTogglePlayback) { [weak self] in
+        escapeRelay.menuOpen = false
+        let video = FullScreenVideo(
+            player: player,
+            escapeRelay: escapeRelay,
+            onTogglePlayback: onTogglePlayback
+        ) { [weak self] in
             self?.exitFullScreen()
         }
         let host: NSView
@@ -65,10 +78,14 @@ final class FullScreenPlayerController: NSObject {
         window.makeKeyAndOrderFront(nil)
         self.window = window
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53, let window = self?.window, window.isKeyWindow, event.window === window else {
+            guard event.keyCode == 53, let self, let window = self.window, window.isKeyWindow, event.window === window else {
                 return event
             }
-            self?.exitFullScreen()
+            if self.escapeRelay.menuOpen {
+                self.escapeRelay.closeRequest += 1
+            } else {
+                self.exitFullScreen()
+            }
             return nil
         }
     }
@@ -105,6 +122,7 @@ struct FullScreenVideo: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let player: AVPlayer
     var controlsVisible: Bool
+    @ObservedObject var escapeRelay: FullScreenEscapeRelay
     var onTogglePlayback: () -> Void
     var onExit: () -> Void
     @State private var hovering = false
@@ -117,11 +135,13 @@ struct FullScreenVideo: View {
     init(
         player: AVPlayer,
         controlsVisible: Bool = false,
+        escapeRelay: FullScreenEscapeRelay = FullScreenEscapeRelay(),
         onTogglePlayback: @escaping () -> Void,
         onExit: @escaping () -> Void
     ) {
         self.player = player
         self.controlsVisible = controlsVisible
+        self.escapeRelay = escapeRelay
         self.onTogglePlayback = onTogglePlayback
         self.onExit = onExit
         _hovering = State(initialValue: controlsVisible)
@@ -154,6 +174,10 @@ struct FullScreenVideo: View {
                     .opacity(barVisible ? 1 : 0)
                     .animation(FullScreenChromeTimer.animatesFade(reduceMotion: reduceMotion) ? .easeInOut(duration: 0.2) : nil, value: barVisible)
             }
+        }
+        .onChange(of: menuOpen) { _, open in escapeRelay.menuOpen = open }
+        .onChange(of: escapeRelay.closeRequest) { _, _ in
+            if menuPage != .root { menuPage = .root } else { menuOpen = false }
         }
         .onHover { hovering = $0; noteActivity() }
         .onContinuousHover { _ in noteActivity() }
