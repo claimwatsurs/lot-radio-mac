@@ -131,6 +131,7 @@ struct FullScreenVideo: View {
     @State private var menuOpen = false
     @State private var menuPage: PlayerMenuPage = .root
     @State private var cursorHidden = false
+    @State private var lastPointer: CGPoint?
 
     init(
         player: AVPlayer,
@@ -172,15 +173,26 @@ struct FullScreenVideo: View {
                 }
                 bottomBar
                     .opacity(barVisible ? 1 : 0)
-                    .animation(FullScreenChromeTimer.animatesFade(reduceMotion: reduceMotion) ? .easeInOut(duration: 0.2) : nil, value: barVisible)
+                    .animation(
+                        FullScreenChromeTimer.animatesFade(reduceMotion: reduceMotion) ? .easeInOut(duration: 0.2) : nil,
+                        value: barVisible
+                    )
             }
         }
         .onChange(of: menuOpen) { _, open in escapeRelay.menuOpen = open }
         .onChange(of: escapeRelay.closeRequest) { _, _ in
             if menuPage != .root { menuPage = .root } else { menuOpen = false }
         }
-        .onHover { hovering = $0; noteActivity() }
-        .onContinuousHover { _ in noteActivity() }
+        .onContinuousHover { phase in
+            if case .active(let point) = phase {
+                if lastPointer != point {
+                    lastPointer = point
+                    noteActivity()
+                }
+            } else {
+                lastPointer = nil
+            }
+        }
         .onKeyPress(phases: .down) { press in
             if press.key == .escape {
                 if menuOpen {
@@ -228,7 +240,10 @@ struct FullScreenVideo: View {
         .foregroundStyle(.white)
         .padding(16)
         .background(.black.opacity(0.55))
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hovering = inside
+            if inside { noteActivity() }
+        }
     }
 
     private func noteActivity() {

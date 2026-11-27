@@ -4,7 +4,7 @@ import LotRadioCore
 import SwiftUI
 
 enum LotRadioVersion {
-    static let marketing = "0.3.4"
+    static let marketing = "0.3.5"
 }
 
 @main
@@ -12,7 +12,7 @@ enum LotRadioMain {
     static func main() {
         let args = CommandLine.arguments
         if let flag = args.firstIndex(of: "--screenshots") {
-            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.4"
+            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.5"
             MainActor.assumeIsolated {
                 ReleaseScreenshots.render(to: URL(fileURLWithPath: path, isDirectory: true))
             }

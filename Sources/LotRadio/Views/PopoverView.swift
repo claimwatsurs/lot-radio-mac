@@ -85,12 +85,26 @@ struct PopoverView: View {
         }
     }
 
+    private var headerStatus: OnAirStatus {
+        let reconnecting: Bool
+        if case .reconnecting = model.playbackState {
+            reconnecting = true
+        } else {
+            reconnecting = false
+        }
+        return OnAirStatus.make(
+            isPlaying: model.isPlaying,
+            isReconnecting: reconnecting,
+            showTitle: model.nowPlaying?.title
+        )
+    }
+
     private var header: some View {
         HStack(spacing: 8) {
             Circle()
                 .fill(Theme.onAir)
                 .frame(width: 8, height: 8)
-                .accessibilityLabel("Live")
+                .accessibilityLabel(headerStatus.subtitle)
             Text("THE LOT RADIO")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(1.4)
@@ -361,7 +375,7 @@ struct ScheduleRow: View {
                 .lineLimit(1)
             Spacer(minLength: 4)
             if role == .live {
-                Text("LIVE")
+                Text(OnAirStatus.isRestreamTitle(show.title) ? "RESTREAM" : "LIVE")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.background)
                     .padding(.horizontal, 5)
@@ -376,7 +390,19 @@ struct ScheduleRow: View {
         .font(.system(size: 13, weight: .medium).monospacedDigit())
         .foregroundStyle(role == .past ? Theme.muted.opacity(0.7) : Theme.text)
         .opacity(role == .past ? 0.45 : 1)
-        .accessibilityLabel("\(show.timeRangeLabel) \(show.title)")
+        .accessibilityLabel(scheduleRowLabel)
+    }
+
+    private var scheduleRowLabel: String {
+        let badge: String
+        if role == .live {
+            badge = OnAirStatus.isRestreamTitle(show.title) ? ", RESTREAM" : ", LIVE"
+        } else if role == .upNext {
+            badge = ", Up next"
+        } else {
+            badge = ""
+        }
+        return "\(show.timeRangeLabel) \(show.title)\(badge)"
     }
 }
 

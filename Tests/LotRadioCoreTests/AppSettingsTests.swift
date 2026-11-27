@@ -71,31 +71,30 @@ final class AppSettingsTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    func testKeepOnTopDefaultsOnAndReopenRequiresBoth() {
+    func testStalePinIsIgnoredAndDoesNotReopen() {
         let suite = "LotRadioTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
+        defaults.set(true, forKey: UserDefaultsSettingsStore.keepOnTopKey)
+        defaults.set(true, forKey: UserDefaultsSettingsStore.reopenMiniPlayerKey)
         let store = UserDefaultsSettingsStore(defaults: defaults)
-        XCTAssertTrue(store.load().keepMiniPlayerOnTop)
-        XCTAssertFalse(store.load().reopenPinnedMiniPlayer)
+        let loaded = store.load()
+        XCTAssertFalse(loaded.keepMiniPlayerOnTop)
+        XCTAssertFalse(loaded.reopenPinnedMiniPlayer)
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.keepOnTopKey))
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.reopenMiniPlayerKey))
         XCTAssertFalse(MiniPlayerBehavior.closingWindowStopsPlayback())
+        XCTAssertFalse(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: true, wasOpen: true))
         XCTAssertFalse(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: true, wasOpen: false))
         XCTAssertFalse(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: false, wasOpen: true))
-        XCTAssertTrue(MiniPlayerBehavior.shouldReopenOnLaunch(pinned: true, wasOpen: true))
 
         var saved = AppSettings.default
         saved.keepMiniPlayerOnTop = true
         saved.reopenPinnedMiniPlayer = true
         store.save(saved)
-        let loaded = store.load()
-        XCTAssertTrue(loaded.keepMiniPlayerOnTop)
-        XCTAssertTrue(loaded.reopenPinnedMiniPlayer)
-
-        saved.keepMiniPlayerOnTop = false
-        saved.reopenPinnedMiniPlayer = false
-        store.save(saved)
         XCTAssertFalse(store.load().keepMiniPlayerOnTop)
         XCTAssertFalse(store.load().reopenPinnedMiniPlayer)
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSettingsStore.keepOnTopKey))
         defaults.removePersistentDomain(forName: suite)
     }
 }

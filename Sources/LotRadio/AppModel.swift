@@ -265,13 +265,14 @@ final class AppModel: ObservableObject {
     }
 
     func setKeepMiniPlayerOnTop(_ on: Bool) {
+        _ = on
         var next = settings
-        next.keepMiniPlayerOnTop = on
-        next.reopenPinnedMiniPlayer = on && isMiniPlayerVisible
+        next.keepMiniPlayerOnTop = false
+        next.reopenPinnedMiniPlayer = false
         settings = next
         store.save(settings)
-        pinChanged?(on)
-        logger.event("miniPlayer.pin", metadata: ["on": String(on)])
+        pinChanged?(false)
+        logger.event("miniPlayer.pin", metadata: ["on": "false"])
     }
 
     func setShowsDockIcon(_ on: Bool) {
@@ -343,22 +344,17 @@ final class AppModel: ObservableObject {
         showMiniPlayer()
     }
 
-    /// Snapshot before AppKit closes windows during quit, so a pinned open player can return.
+    /// Quit no longer restores the mini player from the retired pin flag.
     func noteTermination() {
         isTerminating = true
         var next = settings
-        next.reopenPinnedMiniPlayer = isMiniPlayerVisible && next.keepMiniPlayerOnTop
+        next.keepMiniPlayerOnTop = false
+        next.reopenPinnedMiniPlayer = false
         settings = next
         store.save(settings)
     }
 
-    private func rememberOpenState() {
-        guard settings.keepMiniPlayerOnTop else { return }
-        var next = settings
-        next.reopenPinnedMiniPlayer = true
-        settings = next
-        store.save(settings)
-    }
+    private func rememberOpenState() {}
 
     func retryNow() {
         Task { await play() }

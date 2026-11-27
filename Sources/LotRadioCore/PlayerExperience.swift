@@ -50,6 +50,20 @@ public enum PlayerMenuModel: Sendable {
     }
 }
 
+public enum MiniPlayerClose: Sendable {
+    public static let accessibilityLabel = "Close"
+
+    public struct Outcome: Equatable, Sendable {
+        public var windowVisible: Bool
+        public var keepsPlayback: Bool
+    }
+
+    /// Hides the window and leaves playback as it was, the same as Cmd-Shift-L.
+    public static func hide(wasPlaying: Bool) -> Outcome {
+        Outcome(windowVisible: false, keepsPlayback: wasPlaying)
+    }
+}
+
 public enum DockLockout: Sendable {
     public static let refusal = "The menu bar icon isn't visible, so the Dock icon has to stay. Otherwise there would be no way to open Lot Radio."
 
@@ -101,8 +115,10 @@ public enum OnAirStatus: Equatable, Sendable {
         }
     }
 
+    /// "restream" as a whole word, anywhere in the title, in any case.
     public static func isRestreamTitle(_ title: String?) -> Bool {
-        title?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "RESTREAM"
+        guard let title else { return false }
+        return title.range(of: #"\brestream\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     public static func make(isPlaying: Bool, isReconnecting: Bool, showTitle: String?) -> OnAirStatus {

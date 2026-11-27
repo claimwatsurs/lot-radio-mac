@@ -2,7 +2,7 @@
 
 A personal macOS menu-bar app for listening to [The Lot Radio](https://www.thelotradio.com/), the independent 24/7 station broadcasting from a shipping container in Greenpoint, Brooklyn.
 
-Click the menu-bar icon to play or pause, adjust volume, see what's on if the site published a schedule, and open a floating always-on-top mini player with live video. The app discovers the current stream address from the official website when it can, and it keeps all logs on your Mac.
+Click the menu-bar icon to play or pause, adjust volume, see what's on if the site published a schedule, and open a mini player window with live video. The app discovers the current stream address from the official website when it can, and it keeps all logs on your Mac.
 
 This is a personal listener. It is not affiliated with, endorsed by, or published by The Lot Radio Inc. Use it only for your own listening, follow their [terms of use](https://www.thelotradio.com/terms-of-use), and consider supporting the station if you enjoy it.
 
@@ -13,7 +13,7 @@ The app is **unsigned**. macOS Gatekeeper will warn you the first time. That is 
 1. Download `LotRadio.zip` from the GitHub Actions artifact on the latest green workflow run (or from the pull request checks).
 2. Unzip it, then move `LotRadio.app` to `/Applications` if you want.
 3. **Right-click** the app, choose **Open**, and confirm. A regular double-click may be blocked on the first launch.
-4. Look in the menu bar for the small broadcast icon (no title text, and no Dock icon). Click it, then press play.
+4. Look in the menu bar for the small broadcast icon (no title text). The Dock icon stays off unless you turn on Show in Dock. Click the menu-bar icon, then press play.
 
 Requires **macOS 14** or later.
 
@@ -48,9 +48,9 @@ That URL sometimes changes, which is why the app tries to read the current one f
 
 ## What it does
 
-- Lives in the menu bar only (icon, no title; no Dock icon).
+- Lives in the menu bar (icon, no title). Show in Dock can add a Dock icon.
 - Play / pause and volume in a compact dark popover, with a live indicator.
-- Optional floating mini player: video, always on-top, resizable, draggable, rounded and slightly blurred controls on hover.
+- Optional mini player: a normal window, not always on top, with video, resize, and drag.
 - Auto-discovers the livestream URL from https://www.thelotradio.com/. If that fails, it uses a built-in fallback.
 - Shows the current program when the homepage includes a schedule.
 - Reconnects automatically with backoff if the stream drops.
@@ -91,7 +91,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 ## Key decisions
 
 - **Original implementation.** This project was written from scratch for Carlos. We looked at a colleague's shared Mac build only as a static, non-executed reference for the *experience* (menu-bar icon with no title, a mini video player, discover-or-fallback stream URL). We did **not** copy any of that project's code, assets, icons, strings, resource files, bundle identifier, or user-defaults keys. Icons in this repo were drawn here. Settings keys, copy, and architecture are our own.
-- **LSUIElement / accessory app.** The app is a background agent, so it stays out of the Dock and leaves more room in the menu bar.
+- **LSUIElement / accessory app.** The app is a background agent, so it stays out of the Dock unless Show in Dock is on, and it leaves more room in the menu bar.
 - **Discover, then fall back.** The official site currently publishes the live playlist (including as `og:video` and in the page's live-player configuration), often `https://live-test.thelotradio.com/live/index.m3u8`. That master playlist can include 1080p, 480p, and a dedicated audio track; AVPlayer can choose. The hardcoded fallback is `https://live-test.thelotradio.com/live/vsource_video/index.m3u8` because the live path has changed before.
 - **Personal use only.** The station's terms allow lawful personal use of the livestream and ask you not to copy, distribute, or publicly display their content without permission, and not to overload their servers. This app is a private listener, not a redistributed stream or a public product listing.
 - **Unsigned on purpose for v0.1.** Signing and notarizing requires a paid Apple Developer account. First launch is right-click → Open.

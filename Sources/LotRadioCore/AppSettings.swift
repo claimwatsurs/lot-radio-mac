@@ -4,9 +4,9 @@ import Foundation
 public struct AppSettings: Equatable, Sendable {
     public var volume: Double
     public var isMuted: Bool
-    /// When true, the floating player stays above other windows and full-screen apps.
+    /// Retired. Always false. A stored true is deleted on launch and does not raise the window.
     public var keepMiniPlayerOnTop: Bool
-    /// Restored on the next launch only if the player was pinned and still open at quit.
+    /// Retired. Always false. Pin no longer reopens the mini player.
     public var reopenPinnedMiniPlayer: Bool
     public var accentTheme: AccentTheme
     public var miniLayout: MiniPlayerLayout
@@ -20,7 +20,7 @@ public struct AppSettings: Equatable, Sendable {
     public static let `default` = AppSettings(
         volume: 0.85,
         isMuted: false,
-        keepMiniPlayerOnTop: true,
+        keepMiniPlayerOnTop: false,
         reopenPinnedMiniPlayer: false,
         accentTheme: .lotYellow,
         miniLayout: .video,
@@ -32,7 +32,7 @@ public struct AppSettings: Equatable, Sendable {
     public init(
         volume: Double = 0.85,
         isMuted: Bool = false,
-        keepMiniPlayerOnTop: Bool = true,
+        keepMiniPlayerOnTop: Bool = false,
         reopenPinnedMiniPlayer: Bool = false,
         accentTheme: AccentTheme = .lotYellow,
         miniLayout: MiniPlayerLayout = .video,
@@ -90,10 +90,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         return AppSettings(
             volume: volume,
             isMuted: defaults.bool(forKey: Self.mutedKey),
-            keepMiniPlayerOnTop: defaults.object(forKey: Self.keepOnTopKey) == nil
-                ? true
-                : defaults.bool(forKey: Self.keepOnTopKey),
-            reopenPinnedMiniPlayer: defaults.bool(forKey: Self.reopenMiniPlayerKey),
+            keepMiniPlayerOnTop: false,
+            reopenPinnedMiniPlayer: false,
             accentTheme: AccentTheme(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .lotYellow,
             miniLayout: MiniPlayerLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .video,
             globalShortcutEnabled: defaults.object(forKey: Self.shortcutKey) == nil
@@ -107,8 +105,6 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public func save(_ settings: AppSettings) {
         defaults.set(settings.volume, forKey: Self.volumeKey)
         defaults.set(settings.isMuted, forKey: Self.mutedKey)
-        defaults.set(settings.keepMiniPlayerOnTop, forKey: Self.keepOnTopKey)
-        defaults.set(settings.reopenPinnedMiniPlayer, forKey: Self.reopenMiniPlayerKey)
         defaults.set(settings.accentTheme.rawValue, forKey: Self.accentKey)
         defaults.set(settings.miniLayout.rawValue, forKey: Self.layoutKey)
         defaults.set(settings.globalShortcutEnabled, forKey: Self.shortcutKey)
@@ -120,6 +116,8 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public func purgeRetiredKeys() {
         defaults.removeObject(forKey: Self.overrideKey)
         defaults.removeObject(forKey: Self.audioOnlyKey)
+        defaults.removeObject(forKey: Self.keepOnTopKey)
+        defaults.removeObject(forKey: Self.reopenMiniPlayerKey)
     }
 }
 
@@ -127,8 +125,8 @@ public enum MiniPlayerBehavior: Sendable {
     /// Closing the window or the popover never stops the stream.
     public static func closingWindowStopsPlayback() -> Bool { false }
 
-    /// Reopen only when the player was both pinned and still open at quit.
-    public static func shouldReopenOnLaunch(pinned: Bool, wasOpen: Bool) -> Bool {
-        pinned && wasOpen
+    /// Pin was removed. A stored keep-on-top flag must not reopen the window.
+    public static func shouldReopenOnLaunch(pinned _: Bool, wasOpen _: Bool) -> Bool {
+        false
     }
 }

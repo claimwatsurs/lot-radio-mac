@@ -5,6 +5,24 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-11-27
+
+### Fixed
+
+- The full-screen bar hides after about two seconds when the pointer is still over the picture. Hover on the bar, or moving the pointer, brings it back. Reduce Motion still hides it, without a fade.
+- A show titled "Staff Picks Restream" is a restream, not LIVE. The word "restream" matches anywhere in the title, as a whole word, in any case.
+- A stored "keep on top" value no longer reopens the mini player. The window is a normal, activating window.
+
+### Added
+
+- The mini player bar has a Close button. It hides the window and leaves the audio playing, the same as Cmd-Shift-L. VoiceOver calls it Close.
+
+### Changed
+
+- The menu-bar live dot's VoiceOver label follows the status: Live, Restream, or Offline.
+
+Screenshots are in `docs/screenshots/0.3.5/`.
+
 ## [0.3.4] - 2026-11-27
 
 ### Changed
@@ -116,7 +134,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.4]: https://github.com/claimwatsurs/lot-radio-mac/compare/ce6045a...HEAD
+[0.3.5]: https://github.com/claimwatsurs/lot-radio-mac/compare/7bff645...HEAD
+[0.3.4]: https://github.com/claimwatsurs/lot-radio-mac/compare/ce6045a...7bff645
 [0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...ce6045a
 [0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...4562504
 [0.3.1]: https://github.com/claimwatsurs/lot-radio-mac/compare/1ffd9dd...a6b3273

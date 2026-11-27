@@ -2,13 +2,19 @@ import AppKit
 import LotRadioCore
 import SwiftUI
 
-/// Always-on-top, draggable, resizable floating video panel. Borderless, 16:9, no traffic lights.
+/// Borderless, but it can become key so the mini player activates like a normal window.
+final class MiniPlayerWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+/// A normal, activating window. Borderless and draggable, 16:9, no traffic lights. Not always on top.
 @MainActor
 final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     static let aspect = NSSize(width: 16, height: 9)
     static let compactAspect = NSSize(width: 16, height: 3)
 
-    private var panel: NSPanel?
+    private var panel: NSWindow?
     private var layout: MiniPlayerLayout = .video
     private weak var model: AppModel?
     private let defaults: UserDefaults
@@ -60,7 +66,6 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         restoreFrame(on: panel)
-        panel.orderFrontRegardless()
         panel.makeKeyAndOrderFront(nil)
         panel.contentView?.layoutSubtreeIfNeeded()
         model?.logger.event("miniPlayer.shown", metadata: [
@@ -70,10 +75,10 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         ])
     }
 
-    private func makePanel() -> NSPanel {
-        let panel = NSPanel(
+    private func makePanel() -> NSWindow {
+        let panel = MiniPlayerWindow(
             contentRect: NSRect(x: 0, y: 0, width: 480, height: 270),
-            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            styleMask: [.borderless, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -81,7 +86,6 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.title = ""
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -116,17 +120,16 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     }
 
     func setPinned(_ on: Bool) {
+        _ = on
         guard let panel else { return }
         applyWindowLevel(to: panel)
-        _ = on
     }
 
-    private func applyWindowLevel(to panel: NSPanel) {
+    private func applyWindowLevel(to panel: NSWindow) {
         panel.level = .normal
-        panel.collectionBehavior = [.moveToActiveSpace]
     }
 
-    private func installContent(on panel: NSPanel) {
+    private func installContent(on panel: NSWindow) {
         guard let model else { return }
         let view = MiniPlayerView()
             .environmentObject(model)
@@ -144,7 +147,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         stripSystemButtons(panel)
     }
 
-    private func stripSystemButtons(_ panel: NSPanel) {
+    private func stripSystemButtons(_ panel: NSWindow) {
         for kind: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
             guard let button = panel.standardWindowButton(kind) else { continue }
             button.isHidden = true
@@ -152,7 +155,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func restoreFrame(on panel: NSPanel) {
+    private func restoreFrame(on panel: NSWindow) {
         guard let raw = defaults.string(forKey: frameKey()) else {
             placeDefault(panel)
             return
@@ -196,7 +199,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             && abs(lhs.height - rhs.height) < 0.5
     }
 
-    private func placeDefault(_ panel: NSPanel) {
+    private func placeDefault(_ panel: NSWindow) {
         guard let screen = NSScreen.main?.visibleFrame else { return }
         let size = panel.frame.size
         let origin = NSPoint(x: screen.maxX - size.width - 24, y: screen.maxY - size.height - 48)

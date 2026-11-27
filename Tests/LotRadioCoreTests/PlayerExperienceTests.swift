@@ -63,6 +63,58 @@ final class PlayerExperienceTests: XCTestCase {
         XCTAssertEqual(FullScreenChromeTimer.hideAfter, 2)
     }
 
+    func testStillPointerOverTheVideoHidesTheBar() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        XCTAssertFalse(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(2),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
+        XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(2.5),
+            lastActivity: start.addingTimeInterval(1),
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
+        XCTAssertFalse(FullScreenChromeTimer.animatesFade(reduceMotion: true))
+        XCTAssertFalse(FullScreenChromeTimer.isBarVisible(
+            now: start.addingTimeInterval(3),
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
+    }
+
+    func testClosingTheMiniPlayerHidesItWithoutStoppingAudio() {
+        let playing = MiniPlayerClose.hide(wasPlaying: true)
+        XCTAssertFalse(playing.windowVisible)
+        XCTAssertTrue(playing.keepsPlayback)
+        let paused = MiniPlayerClose.hide(wasPlaying: false)
+        XCTAssertFalse(paused.windowVisible)
+        XCTAssertFalse(paused.keepsPlayback)
+        XCTAssertEqual(MiniPlayerClose.accessibilityLabel, "Close")
+        XCTAssertFalse(MiniPlayerBehavior.closingWindowStopsPlayback())
+    }
+
+    func testStaffPicksRestreamIsNotLive() throws {
+        let html = """
+        <html><script>{"schedule":[
+        {"id":"picks","summary":"Staff Picks Restream","description":"","start":"2026-11-26T14:00:00Z","end":"2026-11-27T04:00:00Z"}
+        ]}</script></html>
+        """
+        let title = try XCTUnwrap(SiteParsing.shows(in: html).first?.title)
+        XCTAssertEqual(title, "Staff Picks Restream")
+        XCTAssertTrue(OnAirStatus.isRestreamTitle(title))
+        XCTAssertTrue(OnAirStatus.isRestreamTitle("RESTREAM"))
+        XCTAssertFalse(OnAirStatus.isRestreamTitle("Restreamed"))
+        XCTAssertFalse(OnAirStatus.isRestreamTitle("Night Shift"))
+        XCTAssertEqual(OnAirStatus.make(isPlaying: true, isReconnecting: false, showTitle: title), .restream)
+    }
+
     func testSingleRestreamSlotAndMidnightRollover() throws {
         let html = """
         <html><script>{"schedule":[

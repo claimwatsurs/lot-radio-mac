@@ -153,6 +153,14 @@ struct MiniPlayerView: View {
             .frame(width: 90)
             AirPlayControl()
             PlayerMenuButton(isOpen: $menuOpen)
+            Button(action: model.hideMiniPlayer) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .accessibilityLabel(MiniPlayerClose.accessibilityLabel)
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
