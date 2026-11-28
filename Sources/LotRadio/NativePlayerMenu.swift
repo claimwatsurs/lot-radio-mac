@@ -62,7 +62,7 @@ struct NativeMenuButton: NSViewRepresentable {
 }
 
 @MainActor
-fileprivate final class MenuAction: NSObject {
+final class MenuAction: NSObject {
     let perform: () -> Void
     init(_ perform: @escaping () -> Void) { self.perform = perform }
     @objc nonisolated func fire(_ sender: Any?) {
