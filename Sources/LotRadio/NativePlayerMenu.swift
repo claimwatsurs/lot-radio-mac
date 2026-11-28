@@ -40,6 +40,7 @@ struct NativeMenuButton: NSViewRepresentable {
         var onSchedule: () -> Void
         var onMiniPlayer: () -> Void
         private var actions: [MenuAction] = []
+        private var openMenu: NSMenu?
 
         init(model: AppModel, onSchedule: @escaping () -> Void, onMiniPlayer: @escaping () -> Void) {
             self.model = model
@@ -51,11 +52,15 @@ struct NativeMenuButton: NSViewRepresentable {
             MainActor.assumeIsolated {
                 let built = NativeMenuBuilder.menu(model: model, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
                 actions = built.actions
-                let relay = FullScreenPlayerController.shared.escapeRelay
-                relay.menuOpen = true
-                built.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
-                relay.menuOpen = false
-                actions = []
+                openMenu = built.menu
+                let button = sender
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    let relay = FullScreenPlayerController.shared.escapeRelay
+                    relay.menuOpen = true
+                    self.openMenu?.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+                    relay.menuOpen = false
+                }
             }
         }
     }

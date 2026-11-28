@@ -75,7 +75,14 @@ final class LotRadioUITests: XCTestCase {
         let button = window.buttons["player-menu"]
         XCTAssertTrue(button.waitForExistence(timeout: 6))
         button.click()
-        XCTAssertTrue(app.menuItems["Theme"].waitForExistence(timeout: 4))
+        let theme = app.menuItems["Theme"]
+        if !theme.waitForExistence(timeout: 6) {
+            let note = app.debugDescription
+            let url = URL(fileURLWithPath: "/tmp/uitest-shots/hierarchy.txt")
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? note.write(to: url, atomically: true, encoding: .utf8)
+            XCTFail("Theme did not appear. Hierarchy written to hierarchy.txt")
+        }
     }
 
     private func walkSubmenus(in window: XCUIElement) {

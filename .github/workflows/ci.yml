@@ -50,6 +50,14 @@ jobs:
       - name: Package unsigned app
         run: bash Scripts/package-app.sh
 
+      - name: Upload unsigned app zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: LotRadio-unsigned
+          path: dist/LotRadio.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Verify universal binary
         run: |
           unzip -q dist/LotRadio.zip -d /tmp/lotradio-lipo
@@ -88,11 +96,3 @@ jobs:
           name: ui-test-recording
           path: dist/uitest/**
           if-no-files-found: warn
-
-      - name: Upload unsigned app zip
-        uses: actions/upload-artifact@v4
-        with:
-          name: LotRadio-unsigned
-          path: dist/LotRadio.zip
-          if-no-files-found: error
-          retention-days: 14
