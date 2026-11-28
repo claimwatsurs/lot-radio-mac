@@ -56,6 +56,13 @@ struct NativeMenuButton: NSViewRepresentable {
                 let button = sender
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
+                    try? "pop bounds=\(button.bounds) window=\(button.window != nil)".write(
+                        to: URL(fileURLWithPath: "/tmp/menu-pop.txt"),
+                        atomically: true,
+                        encoding: .utf8
+                    )
+                    button.window?.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: true)
                     let relay = FullScreenPlayerController.shared.escapeRelay
                     relay.menuOpen = true
                     self.openMenu?.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)

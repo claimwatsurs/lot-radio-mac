@@ -274,7 +274,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "openPlayer": String(open),
         ])
         if !model.settings.didShowMenuBarHint {
-            model.noteMenuBarHintShown()
+            if !CommandLine.arguments.contains("--uitest") {
+                model.noteMenuBarHintShown()
+            }
             model.showMiniPlayer()
             return
         }

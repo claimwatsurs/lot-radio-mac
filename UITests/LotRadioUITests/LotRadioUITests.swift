@@ -72,6 +72,7 @@ final class LotRadioUITests: XCTestCase {
     }
 
     private func openMenu(in window: XCUIElement) {
+        window.click()
         let button = window.buttons["player-menu"]
         XCTAssertTrue(button.waitForExistence(timeout: 6))
         button.click()

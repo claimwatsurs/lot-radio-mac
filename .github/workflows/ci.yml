@@ -87,6 +87,7 @@ jobs:
           sleep 2
           mkdir -p dist/uitest/shots
           cp -R /tmp/uitest-shots/. dist/uitest/shots/ || true
+          cp /tmp/menu-pop.txt dist/uitest/ || true
           exit "$status"
 
       - name: Upload UI test recording
