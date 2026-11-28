@@ -247,7 +247,6 @@
 		A10000000000000000000085 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_IDENTITY = "-";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -256,15 +255,12 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LotRadioUITestHost.app/Contents/MacOS/LotRadioUITestHost";
-				TEST_TARGET_NAME = LotRadioUITestHost;
 			};
 			name = Debug;
 		};
 		A10000000000000000000086 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_IDENTITY = "-";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -273,8 +269,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LotRadioUITestHost.app/Contents/MacOS/LotRadioUITestHost";
-				TEST_TARGET_NAME = LotRadioUITestHost;
 			};
 			name = Release;
 		};
