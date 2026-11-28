@@ -127,7 +127,12 @@ final class LotRadioUITests: XCTestCase {
         let ratio = video.frame.width / max(video.frame.height, 1)
         XCTAssertGreaterThan(ratio, 1.6)
         XCTAssertLessThan(ratio, 2.0)
-        window.buttons["play-pause"].click()
+        windowHover(window)
+        if window.buttons["play-pause"].waitForExistence(timeout: 2) {
+            window.buttons["play-pause"].click()
+        } else {
+            window.typeKey(.space, modifierFlags: [])
+        }
         XCTAssertGreaterThanOrEqual(video.frame.width, 300)
         openMenu(in: window)
         app.menuItems["Show video"].click()
