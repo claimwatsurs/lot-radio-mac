@@ -5,6 +5,16 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.7] - 2026-11-28
+
+### Fixed
+
+- The full-screen bar stays up while the ••• menu is open and while Schedule is open.
+- About is a submenu in the menu model and in the menu that is built, because it contains the version and Show logs.
+- The UI test checks that Ocean stays checked, and Mint does not, in both windows. It opens the real menu-bar icon and no longer forces a Dock icon, so Show in Dock can change the activation policy.
+
+The main-window still is `main-window.png`.
+
 ## [0.3.6] - 2026-11-28
 
 ### Changed
@@ -150,7 +160,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.6]: https://github.com/claimwatsurs/lot-radio-mac/compare/38a7b75...HEAD
+[0.3.7]: https://github.com/claimwatsurs/lot-radio-mac/compare/60fafe5...HEAD
+[0.3.6]: https://github.com/claimwatsurs/lot-radio-mac/compare/38a7b75...60fafe5
 [0.3.5]: https://github.com/claimwatsurs/lot-radio-mac/compare/7bff645...38a7b75
 [0.3.4]: https://github.com/claimwatsurs/lot-radio-mac/compare/ce6045a...7bff645
 [0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...ce6045a

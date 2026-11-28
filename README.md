@@ -49,7 +49,7 @@ That URL sometimes changes, which is why the app tries to read the current one f
 ## What it does
 
 - Lives in the menu bar (icon, no title). Show in Dock, in the ••• menu, can add a Dock icon.
-- The popover is a title bar (live dot, name, AirPlay, •••) and a 16:9 video. Volume, full screen, and the mini player fade in over the picture.
+- The main window is a title bar (live dot, name, AirPlay, •••) and a 16:9 video. Volume, full screen, and the mini player fade in over the picture. CI names that still `main-window.png`.
 - The live dot is green, amber, or gray for Live, Restream, and Offline.
 - Schedule opens from the ••• menu and slides over the video. The native menu is the same in the mini player.
 - Optional mini player: a normal window on the current Space, not always on top, with video, resize, and drag. Close hides it and leaves the audio playing.
@@ -111,7 +111,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 Unit tests cover site parsing (including escaped homepage JSON), https show-page links, discovery vs fallback, reconnect backoff, settings storage, mini-player frame clamping, and local file logging.
 
-CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
+CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, renders stills including `main-window.png`, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
 
 ## Security review (v0.1)
 

@@ -4,7 +4,7 @@ import LotRadioCore
 import SwiftUI
 
 enum LotRadioVersion {
-    static let marketing = "0.3.6"
+    static let marketing = "0.3.7"
 }
 
 @main
@@ -12,7 +12,7 @@ enum LotRadioMain {
     static func main() {
         let args = CommandLine.arguments
         if let flag = args.firstIndex(of: "--screenshots") {
-            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.6"
+            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.7"
             MainActor.assumeIsolated {
                 ReleaseScreenshots.render(to: URL(fileURLWithPath: path, isDirectory: true))
             }
@@ -140,11 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let showsDock = model?.settings.showsDockIcon ?? false
-        if CommandLine.arguments.contains("--uitest") {
-            NSApp.setActivationPolicy(.regular)
-        } else {
-            NSApp.setActivationPolicy(showsDock ? .regular : .accessory)
-        }
+        NSApp.setActivationPolicy(showsDock ? .regular : .accessory)
         installQuitMenu()
         installStatusItemClickMonitor()
         applyGlobalShortcut(model?.settings.globalShortcutEnabled ?? true)

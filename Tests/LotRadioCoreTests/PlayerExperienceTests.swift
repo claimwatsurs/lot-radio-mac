@@ -12,7 +12,7 @@ final class PlayerExperienceTests: XCTestCase {
         ])
         XCTAssertEqual(
             PlayerMenuModel.items().filter(\.opensSubmenu).map(\.id),
-            [.share, .theme, .layout, .showInfo]
+            [.share, .theme, .layout, .showInfo, .about]
         )
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("airplay") })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("pin") })
@@ -65,6 +65,30 @@ final class PlayerExperienceTests: XCTestCase {
         XCTAssertFalse(FullScreenChromeTimer.animatesFade(reduceMotion: true))
         XCTAssertTrue(FullScreenChromeTimer.animatesFade(reduceMotion: false))
         XCTAssertEqual(FullScreenChromeTimer.hideAfter, 2)
+    }
+
+    func testBarStaysUpWhileScheduleOrTheSettingsMenuIsOpen() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        let later = start.addingTimeInterval(9)
+        for pair in [(true, false), (false, true), (true, true)] {
+            let held = FullScreenChromeTimer.holdsBar(scheduleOpen: pair.0, settingsMenuOpen: pair.1)
+            XCTAssertTrue(held)
+            XCTAssertTrue(FullScreenChromeTimer.isBarVisible(
+                now: later,
+                lastActivity: start,
+                hovering: false,
+                menuOpen: held,
+                voiceOver: false
+            ))
+        }
+        XCTAssertFalse(FullScreenChromeTimer.holdsBar(scheduleOpen: false, settingsMenuOpen: false))
+        XCTAssertFalse(FullScreenChromeTimer.isBarVisible(
+            now: later,
+            lastActivity: start,
+            hovering: false,
+            menuOpen: false,
+            voiceOver: false
+        ))
     }
 
     func testStillPointerOverTheVideoHidesTheBar() {

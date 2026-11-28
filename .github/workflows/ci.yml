@@ -33,7 +33,7 @@ jobs:
 
       - name: Render release screenshots
         run: |
-          out="docs/screenshots/0.3.6"
+          out="docs/screenshots/0.3.7"
           mkdir -p "$out"
           swift run --disable-sandbox LotRadio --screenshots "$out"
           find "$out" -name '*.png' -print
@@ -43,7 +43,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-screenshots
-          path: docs/screenshots/0.3.6/*.png
+          path: docs/screenshots/0.3.7/*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -71,9 +71,14 @@ jobs:
         run: |
           mkdir -p dist/uitest /tmp/uitest-shots
           printf '%s\n' "$PWD/dist/LotRadio.app" > /tmp/lotradio-app-path
-          screencapture -v "$PWD/dist/uitest/ui-test.mov" >/tmp/screencapture.log 2>&1 &
-          echo $! > /tmp/rec.pid
-          sleep 1
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -hide_banner -y -f avfoundation -framerate 5 -i "1:none" \
+              "$PWD/dist/uitest/ui-test.mp4" >"$PWD/dist/uitest/ffmpeg.log" 2>&1 &
+            echo $! > /tmp/rec.pid
+            sleep 1
+          else
+            echo "ffmpeg is not installed" > "$PWD/dist/uitest/ffmpeg.log"
+          fi
           set +e
           xcodebuild test \
             -project UITests/LotRadioUITests.xcodeproj \
@@ -87,7 +92,6 @@ jobs:
           sleep 2
           mkdir -p dist/uitest/shots
           cp -R /tmp/uitest-shots/. dist/uitest/shots/ || true
-          cp /tmp/menu-pop.txt dist/uitest/ || true
           exit "$status"
 
       - name: Upload UI test recording

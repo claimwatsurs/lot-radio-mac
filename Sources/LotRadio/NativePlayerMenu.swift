@@ -79,11 +79,6 @@ private struct MenuAnchor: NSViewRepresentable {
                 let button = sender
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
-                    try? "pop bounds=\(button.bounds) window=\(button.window != nil)".write(
-                        to: URL(fileURLWithPath: "/tmp/menu-pop.txt"),
-                        atomically: true,
-                        encoding: .utf8
-                    )
                     button.window?.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: true)
                     let relay = FullScreenPlayerController.shared.escapeRelay
@@ -206,7 +201,9 @@ enum NativeMenuBuilder {
             let item = actionItem(theme.title, identifier: "theme-\(theme.rawValue)", actions: &actions) {
                 model.setAccent(theme)
             }
-            item.state = model.settings.accentTheme == theme ? .on : .off
+            let selected = model.settings.accentTheme == theme
+            item.state = selected ? .on : .off
+            item.setAccessibilityValue(selected ? "1" : "0")
             menu.addItem(item)
         }
         return menu

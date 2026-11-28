@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 final class FullScreenEscapeRelay: ObservableObject {
     @Published var closeRequest = 0
-    var menuOpen = false
+    @Published var menuOpen = false
 }
 
 @MainActor
@@ -151,7 +151,10 @@ struct FullScreenVideo: View {
             now: now,
             lastActivity: lastActivity,
             hovering: hovering,
-            menuOpen: showSchedule,
+            menuOpen: FullScreenChromeTimer.holdsBar(
+                scheduleOpen: showSchedule,
+                settingsMenuOpen: escapeRelay.menuOpen
+            ),
             voiceOver: voiceOver
         )
     }

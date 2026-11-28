@@ -36,7 +36,7 @@ public enum PlayerMenuModel: Sendable {
             Item(id: .schedule, title: "Schedule", section: "Lot Radio", systemImage: "calendar", opensSubmenu: false),
             Item(id: .showInfo, title: "Show Info", section: "Lot Radio", systemImage: "info.circle", opensSubmenu: true),
             Item(id: .website, title: "Open thelotradio.com", section: "Lot Radio", systemImage: "safari", opensSubmenu: false),
-            Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle", opensSubmenu: false),
+            Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle", opensSubmenu: true),
             Item(id: .quit, title: "Quit", section: "Quit", systemImage: "power", opensSubmenu: false),
         ]
     }
@@ -106,6 +106,11 @@ public enum FullScreenChromeTimer: Sendable {
     ) -> Bool {
         if voiceOver || hovering || menuOpen { return true }
         return now.timeIntervalSince(lastActivity) < hideAfter
+    }
+
+    /// The bar stays up while the settings menu or the schedule panel is open.
+    public static func holdsBar(scheduleOpen: Bool, settingsMenuOpen: Bool) -> Bool {
+        scheduleOpen || settingsMenuOpen
     }
 
     public static func animatesFade(reduceMotion: Bool) -> Bool {

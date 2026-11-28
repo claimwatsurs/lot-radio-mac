@@ -16,7 +16,7 @@ enum ReleaseScreenshots {
             model.playbackState = .playing
             model.volume = 0.72
 
-            try render("popover-now.png", directory: directory, width: 360, view: popover(schedule: false, model: model))
+            try render("main-window.png", directory: directory, width: 360, view: popover(schedule: false, model: model))
             try render("popover-schedule.png", directory: directory, width: 360, view: popover(schedule: true, model: model))
             let offline = sampleModel(theme: .lotYellow, layout: .video)
             offline.playbackState = .idle

@@ -17,6 +17,8 @@ final class LotRadioUITests: XCTestCase {
     }
 
     func testMenusScheduleAndMiniPlayer() throws {
+        openMenuBarExtra()
+
         let main = app.windows["Lot Radio"]
         XCTAssertTrue(main.waitForExistence(timeout: 12), "The --uitest window did not open")
         snap("main-window")
@@ -24,8 +26,11 @@ final class LotRadioUITests: XCTestCase {
         openMenu(in: main)
         snap("main-menu")
         walkSubmenus(in: main)
+        assertOceanChecked(in: main)
         toggle("Show in Dock, off", becomes: "Show in Dock, on", in: main)
+        XCTAssertTrue(dockShowsLotRadio(), "Show in Dock did not put Lot Radio in the Dock")
         toggle("Show in Dock, on", becomes: "Show in Dock, off", in: main)
+        XCTAssertTrue(dockHidesLotRadio(), "Show in Dock left Lot Radio in the Dock")
         toggle("Global shortcut, on", becomes: "Global shortcut, off", in: main)
         toggle("Global shortcut, off", becomes: "Global shortcut, on", in: main)
 
@@ -58,10 +63,7 @@ final class LotRadioUITests: XCTestCase {
         XCTAssertTrue(mini.waitForExistence(timeout: 8))
         openMenu(in: mini)
         snap("mini-menu")
-        app.menuItems["Theme"].click()
-        XCTAssertTrue(app.menuItems["Lot Yellow"].waitForExistence(timeout: 3))
-        app.typeKey(.escape, modifierFlags: [])
-        app.typeKey(.escape, modifierFlags: [])
+        assertOceanChecked(in: mini)
         openMenu(in: mini)
         app.menuItems["Mini Player"].click()
         XCTAssertTrue(mini.waitForNonExistence(timeout: 4))
@@ -76,14 +78,65 @@ final class LotRadioUITests: XCTestCase {
         let button = window.buttons["player-menu"]
         XCTAssertTrue(button.waitForExistence(timeout: 6))
         button.click()
-        let theme = app.menuItems["Theme"]
-        if !theme.waitForExistence(timeout: 6) {
-            let note = app.debugDescription
-            let url = URL(fileURLWithPath: "/tmp/uitest-shots/hierarchy.txt")
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? note.write(to: url, atomically: true, encoding: .utf8)
-            XCTFail("Theme did not appear. Hierarchy written to hierarchy.txt")
+        XCTAssertTrue(app.menuItems["Theme"].waitForExistence(timeout: 6))
+    }
+
+    private func openMenuBarExtra() {
+        let status = app.statusItems["Lot Radio"]
+        XCTAssertTrue(status.waitForExistence(timeout: 8), "The menu-bar status item did not appear")
+        status.click()
+        var popover: XCUIElement?
+        for _ in 0..<16 {
+            popover = app.windows.allElementsBoundByIndex.first { window in
+                window.title != "Lot Radio"
+                    && window.title != "Mini Player"
+                    && window.buttons["player-menu"].exists
+            }
+            if popover != nil { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
+        guard let popover else {
+            XCTFail("Clicking the menu-bar icon did not open the popover")
+            return
+        }
+        popover.buttons["player-menu"].click()
+        XCTAssertTrue(app.menuItems["Theme"].waitForExistence(timeout: 4))
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    private func assertOceanChecked(in window: XCUIElement) {
+        openMenu(in: window)
+        app.menuItems["Theme"].click()
+        let ocean = app.menuItems["Ocean"]
+        let mint = app.menuItems["Mint"]
+        XCTAssertTrue(ocean.waitForExistence(timeout: 3))
+        XCTAssertTrue(mint.waitForExistence(timeout: 3))
+        XCTAssertTrue(isChecked(ocean), "Ocean should be checked")
+        XCTAssertFalse(isChecked(mint), "Mint should not be checked")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    private func isChecked(_ item: XCUIElement) -> Bool {
+        if item.isSelected { return true }
+        if let number = item.value as? NSNumber { return number.intValue == 1 }
+        if let text = item.value as? String { return text == "1" }
+        return false
+    }
+
+    private func dockIcon() -> XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.dock")
+            .descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Lot Radio'"))
+            .firstMatch
+    }
+
+    private func dockShowsLotRadio() -> Bool {
+        dockIcon().waitForExistence(timeout: 4)
+    }
+
+    private func dockHidesLotRadio() -> Bool {
+        dockIcon().waitForNonExistence(timeout: 4)
     }
 
     private func walkSubmenus(in window: XCUIElement) {
