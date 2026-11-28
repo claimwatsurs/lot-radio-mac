@@ -26,6 +26,7 @@ struct VolumeBar: View {
             }
         }
         .accessibilityLabel("Volume")
+        .accessibilityIdentifier("volume")
     }
 }
 

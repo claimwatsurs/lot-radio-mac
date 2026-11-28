@@ -8,7 +8,7 @@ public enum PlayerMenuModel: Sendable {
             case schedule
             case miniPlayer
             case theme
-            case showVideo
+            case fullScreen
             case dock
             case shortcut
             case showInfo
@@ -29,11 +29,11 @@ public enum PlayerMenuModel: Sendable {
         [
             Item(id: .share, title: "Share", section: "Share", systemImage: "square.and.arrow.up", opensSubmenu: true),
             Item(id: .miniPlayer, title: "Mini Player", section: "Player", systemImage: "pip", opensSubmenu: false),
+            Item(id: .fullScreen, title: "Full Screen", section: "Player", systemImage: "arrow.up.left.and.arrow.down.right", opensSubmenu: false),
+            Item(id: .schedule, title: "Schedule", section: "Player", systemImage: "calendar", opensSubmenu: false),
             Item(id: .theme, title: "Theme", section: "Player", systemImage: "paintpalette", opensSubmenu: true),
-            Item(id: .showVideo, title: "Show video", section: "Player", systemImage: "video", opensSubmenu: false),
             Item(id: .dock, title: "Show in Dock", section: "Player", systemImage: "dock.rectangle", opensSubmenu: false),
             Item(id: .shortcut, title: "Global shortcut", section: "Player", systemImage: "command", opensSubmenu: false),
-            Item(id: .schedule, title: "Schedule", section: "Lot Radio", systemImage: "calendar", opensSubmenu: false),
             Item(id: .showInfo, title: "Show Info", section: "Lot Radio", systemImage: "info.circle", opensSubmenu: true),
             Item(id: .website, title: "Open thelotradio.com", section: "Lot Radio", systemImage: "safari", opensSubmenu: false),
             Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle", opensSubmenu: true),
@@ -53,10 +53,12 @@ public enum PlayerMenuModel: Sendable {
         return grouped
     }
 
-    /// Items that change the window they are opened from. Show video only changes the menu-bar window.
+    /// Each surface only lists the player commands that change that surface.
+    /// Full Screen is omitted while full screen is already open. Mini Player stays,
+    /// because choosing it from the mini player closes that window.
     public static func items(for surface: Surface) -> [Item] {
         items().filter { item in
-            if item.id == .showVideo { return surface == .main }
+            if item.id == .fullScreen { return surface != .fullScreen }
             return true
         }
     }
@@ -146,11 +148,10 @@ public struct VideoPresentation: Equatable, Sendable {
         self.fullScreen = fullScreen
     }
 
-    /// Full screen wins, then the mini player, then the menu-bar window when Show video is on.
+    /// The picture is only drawn in the mini player or full screen. The menu-bar window stays audio-only.
     public var owner: Surface? {
         if fullScreen { return .fullScreen }
         if miniVisible { return .mini }
-        if showsVideo { return .main }
         return nil
     }
 
@@ -158,11 +159,32 @@ public struct VideoPresentation: Equatable, Sendable {
 }
 
 public enum MainWindowMetrics: Sendable {
-    public static let width: Double = 420
+    public static let width: Double = 360
     public static let titleBarHeight: Double = 36
     public static let videoHeight: Double = 236
     public static let videoWindowHeight: Double = 272
-    public static let compactHeight: Double = 88
+    public static let compactHeight: Double = 48
+
+    public static func isSixteenByNine(width: Double, height: Double) -> Bool {
+        guard height > 1 else { return false }
+        let ratio = width / height
+        return abs(ratio - (16.0 / 9.0)) < 0.08
+    }
+}
+
+public enum MiniPlayerMetrics: Sendable {
+    /// The picture is 16:9. 360×202.5 is the smallest picture. The bar sits under it.
+    public static let minWidth: Double = 360
+    public static let videoMinHeight: Double = 202.5
+    public static let barHeight: Double = 44
+    public static let minHeight: Double = 246.5
+    public static let maxWidth: Double = 960
+    public static let maxHeight: Double = 584
+
+    public static func size(forWidth width: Double) -> (width: Double, height: Double) {
+        let clamped = min(max(width, minWidth), maxWidth)
+        return (clamped, clamped * 9.0 / 16.0 + barHeight)
+    }
 
     public static func isSixteenByNine(width: Double, height: Double) -> Bool {
         guard height > 1 else { return false }

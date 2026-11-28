@@ -8,17 +8,20 @@ final class PlayerExperienceTests: XCTestCase {
         let second = PlayerMenuModel.items().map(\.id)
         XCTAssertEqual(first, second)
         XCTAssertEqual(first, [
-            .share, .miniPlayer, .theme, .showVideo, .dock, .shortcut, .schedule, .showInfo, .website, .about, .quit,
+            .share, .miniPlayer, .fullScreen, .schedule, .theme, .dock, .shortcut, .showInfo, .website, .about, .quit,
         ])
         XCTAssertEqual(
             PlayerMenuModel.items().filter(\.opensSubmenu).map(\.id),
             [.share, .theme, .showInfo, .about]
         )
         XCTAssertEqual(PlayerMenuModel.items().first { $0.id == .theme }?.title, "Theme")
-        XCTAssertFalse(PlayerMenuModel.items().contains { $0.title == "Layout" || $0.title == "Themes" })
-        XCTAssertFalse(PlayerMenuModel.items(for: .mini).contains { $0.id == .showVideo })
-        XCTAssertFalse(PlayerMenuModel.items(for: .fullScreen).contains { $0.id == .showVideo })
-        XCTAssertTrue(PlayerMenuModel.items(for: .main).contains { $0.id == .showVideo })
+        XCTAssertFalse(PlayerMenuModel.items().contains { $0.title == "Layout" || $0.title == "Themes" || $0.title == "Show video" })
+        XCTAssertFalse(PlayerMenuModel.items(for: .fullScreen).contains { $0.id == .fullScreen })
+        XCTAssertTrue(PlayerMenuModel.items(for: .fullScreen).contains { $0.id == .miniPlayer })
+        XCTAssertTrue(PlayerMenuModel.items(for: .main).contains { $0.id == .miniPlayer })
+        XCTAssertTrue(PlayerMenuModel.items(for: .main).contains { $0.id == .fullScreen })
+        XCTAssertTrue(PlayerMenuModel.items(for: .mini).contains { $0.id == .fullScreen })
+        XCTAssertTrue(PlayerMenuModel.items(for: .mini).contains { $0.id == .miniPlayer })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("airplay") })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("pin") })
         XCTAssertEqual(PlayerMenuModel.sections().map(\.name), ["Share", "Player", "Lot Radio", "Quit"])
@@ -83,12 +86,18 @@ final class PlayerExperienceTests: XCTestCase {
         presentation.fullScreen = false
         XCTAssertEqual(presentation.owner, .mini)
         presentation.miniVisible = false
-        XCTAssertNil(presentation.owner)
         presentation.showsVideo = true
-        XCTAssertEqual(presentation.owner, .main)
+        XCTAssertNil(presentation.owner)
         XCTAssertTrue(MainWindowMetrics.isSixteenByNine(width: MainWindowMetrics.width, height: MainWindowMetrics.videoHeight))
         XCTAssertEqual(MainWindowMetrics.videoWindowHeight, MainWindowMetrics.titleBarHeight + MainWindowMetrics.videoHeight)
-        XCTAssertGreaterThanOrEqual(MainWindowMetrics.width, 300)
+        XCTAssertGreaterThanOrEqual(MainWindowMetrics.width, 360)
+        let clamped = MiniPlayerMetrics.size(forWidth: 40)
+        XCTAssertEqual(clamped.width, MiniPlayerMetrics.minWidth)
+        XCTAssertEqual(clamped.height, MiniPlayerMetrics.minHeight)
+        let videoHeight = clamped.height - MiniPlayerMetrics.barHeight
+        XCTAssertEqual(videoHeight, MiniPlayerMetrics.videoMinHeight)
+        XCTAssertTrue(MiniPlayerMetrics.isSixteenByNine(width: clamped.width, height: videoHeight))
+        XCTAssertGreaterThanOrEqual(videoHeight, 200)
     }
 
     func testBarStaysUpWhileScheduleOrTheSettingsMenuIsOpen() {

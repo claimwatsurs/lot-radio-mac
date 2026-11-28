@@ -49,10 +49,11 @@ struct VideoSurface: View {
     var body: some View {
         ZStack {
             Color.black
-            if attached && !showsPlaceholder && player.currentItem != nil {
+            if attached {
                 PlayerLayerHost(player: player, gravity: gravity)
                     .id(generation)
-            } else {
+            }
+            if !attached || showsPlaceholder || player.currentItem == nil {
                 NoVideoPlaceholder()
             }
         }

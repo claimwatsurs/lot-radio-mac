@@ -49,11 +49,13 @@ That URL sometimes changes, which is why the app tries to read the current one f
 ## What it does
 
 - Lives in the menu bar (icon, no title). Show in Dock, in the ••• menu, can add a Dock icon.
-- The menu-bar window is a fixed 420-point audio bar by default: live dot, title, the current show, play, volume, AirPlay, and •••. Show video, in that ••• menu, expands it to a fixed 420×272 window with a 16:9 picture. CI names the compact still `main-window.png` and the picture still `main-window-video.png`.
-- The mini player and full screen always show the picture. Closing them returns to whatever Show video was last set to. There is no Layout submenu.
-- The live dot is green, amber, or gray for Live, Restream, and Offline.
-- Schedule opens from the ••• menu and slides over the video. The native menu is the same in the mini player.
-- Optional mini player: a normal window on the current Space, not always on top, with video, resize, and drag. Close hides it and leaves the audio playing.
+- The menu-bar window is Compact, and it is the default. It is a fixed audio bar, 360 points wide: live dot, the show name (it truncates, with a tooltip), play, a volume slider at least 120 points wide, AirPlay, Mini Player, Full Screen, and •••. There is no video in that window. CI names the still `compact.png`.
+- The mini player is a floating video window on the current Space. The picture stays 16:9, at least about 360×203, with the bar under it. Drag the corner to resize. The size and position are remembered. The bar is the live dot, the show name, play, volume, Full Screen, Close, and •••. Close hides the window and leaves the audio playing. The still is `mini-player.png`.
+- Full screen is the picture. The bar (exit, Mini Player, play, volume, •••) fades unless Reduce Motion is on, and it stays up while a menu or Schedule is open. The still is `fullscreen.png`.
+- Leaving the mini player or full screen returns to Compact. Audio keeps playing. One video layer moves to whichever of those two views is open.
+- The live dot is green for Live, amber for Restream, and gray for Offline. VoiceOver reads that status. Restream matches the whole word, in any case.
+- Schedule is a ••• item. It opens as a panel, times stay on one line, and the zone label reads "Times in CT" (or ET, MT, PT). Close it with the X or by choosing Schedule again.
+- The ••• button is the same native menu in all three views: Share, Mini Player (⌘⇧L), Full Screen when it applies, Schedule, Theme, Show in Dock, Global shortcut, Show Info, the website, About, and Quit. There is no Layout item.
 - Auto-discovers the livestream URL from https://www.thelotradio.com/. If that fails, it uses a built-in fallback.
 - Shows the current program when the homepage includes a schedule.
 - Reconnects automatically with backoff if the stream drops.
@@ -104,7 +106,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 1. On play, `StreamResolver` downloads the official homepage and scans it for live `.m3u8` addresses, ignoring archived episode recordings. If nothing usable is found, or the site cannot be reached, it uses the fallback URL. There is no custom stream URL and no audio-only switch. Any old `LotRadio.overrideStreamURL` or `LotRadio.preferAudioOnly` values are deleted on launch.
 2. It also reads the `schedule` objects on that page (show name plus start and end times) and picks the show that contains "now."
-3. `AVPlayer` plays the HLS URL. The same player instance is shown in the popover preview and, when you open it, in the floating mini-player window.
+3. `AVPlayer` plays the HLS URL. Compact does not decode or show video. The mini player and full screen share one video layer, and it is reattached on every move between them.
 4. If playback fails or stalls, `ReconnectPolicy` waits 1s, 2s, 4s, … up to 30s, and tries again, re-resolving the URL in case it changed. After eight attempts it surfaces an error and stops.
 5. Every important step is appended to a local log file.
 
@@ -112,7 +114,7 @@ The Linux box used to develop this cannot compile a Mac app, so CI on a GitHub-h
 
 Unit tests cover site parsing (including escaped homepage JSON), https show-page links, discovery vs fallback, reconnect backoff, settings storage, mini-player frame clamping, and local file logging.
 
-CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, renders stills including `main-window.png`, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
+CI is [`.github/workflows/ci.yml`](https://github.com/claimwatsurs/lot-radio-mac/blob/feat/initial-macos-player/.github/workflows/ci.yml). It runs `swift test` on the included `macos-latest` runner, renders stills including `compact.png`, `mini-player.png`, and `fullscreen.png`, packages the unsigned app, and uploads a `LotRadio-unsigned` artifact. The repository stays private. No paid GitHub runners or billing features are used.
 
 ## Security review (v0.1)
 

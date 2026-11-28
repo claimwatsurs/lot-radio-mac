@@ -9,18 +9,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- The menu-bar window opens at a fixed size and does not shrink to fit its content. Show video is off by default: a 420×88 audio bar with the live dot, title, show name, play, a volume slider, AirPlay, and •••. Turning Show video on expands it to 420×272, a title bar plus a 16:9 picture.
-- Layout is gone from every menu. Show video is the one picture control, and it only appears in the menu-bar window, where it changes the size. Show Info still has the show text.
-- Full screen and the mini player still show the picture. Opening either turns video on for that window, and leaving returns to the saved Show video setting. The player layer is reattached on each of those moves.
-- The theme item is labeled Theme in every menu.
+- Three views. Compact is the menu-bar window and the default: a fixed 360-point audio bar with the live dot, the show name (it truncates), play, a volume slider at least 120 points wide, AirPlay, Mini Player, Full Screen, and •••. It does not show or decode video.
+- The mini player is a floating 16:9 video window on the current Space. The picture is at least about 360×203, and the bar sits under it. Dragging below that minimum clamps. The size and position are remembered. The bar is the dot, the show name, play, volume, Full Screen, Close, and •••. Close hides the window and leaves the audio playing. There is no second restream badge.
+- Full screen is the picture. Its bar is exit, Mini Player, play, volume, and •••. It fades, unless Reduce Motion is on, and it stays up while a menu or Schedule is open.
+- Leaving the mini player or full screen returns to Compact. One video layer is reattached on every transition.
+- The ••• menu is the same native menu in all three views. Full Screen is hidden while you are already in full screen. Theme is the label, not Themes. Layout and Show video are gone. About stays a submenu because it contains the version and Show logs.
 
 ### Fixed
 
 - The full-screen bar stays up while the ••• menu is open and while Schedule is open.
 - A white focus ring no longer flashes on play and pause.
-- About is a submenu in the menu model and in the menu that is built, because it contains the version and Show logs.
+- Closing the mini player from its own menu does not flash a black screen.
 
-Stills: `main-window.png` is the compact bar and `main-window-video.png` is the 16:9 window.
+Stills: `compact.png`, `mini-player.png`, and `fullscreen.png`.
 
 ## [0.3.6] - 2026-11-28
 

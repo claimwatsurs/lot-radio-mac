@@ -9,6 +9,7 @@ struct NativeMenuButton: View {
     var surface: PlayerMenuModel.Surface = .main
     var onSchedule: () -> Void
     var onMiniPlayer: () -> Void
+    var onFullScreen: () -> Void = {}
 
     var body: some View {
         Group {
@@ -18,7 +19,7 @@ struct NativeMenuButton: View {
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
             } else {
-                MenuAnchor(model: model, surface: surface, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
+                MenuAnchor(model: model, surface: surface, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer, onFullScreen: onFullScreen)
                     .frame(width: 28, height: 28)
             }
         }
@@ -32,6 +33,7 @@ private struct MenuAnchor: NSViewRepresentable {
     var surface: PlayerMenuModel.Surface
     var onSchedule: () -> Void
     var onMiniPlayer: () -> Void
+    var onFullScreen: () -> Void
 
     func makeNSView(context: Context) -> NSButton {
         let button = NSButton()
@@ -53,11 +55,12 @@ private struct MenuAnchor: NSViewRepresentable {
         context.coordinator.surface = surface
         context.coordinator.onSchedule = onSchedule
         context.coordinator.onMiniPlayer = onMiniPlayer
+        context.coordinator.onFullScreen = onFullScreen
         button.focusRingType = .none
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(model: model, surface: surface, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
+        Coordinator(model: model, surface: surface, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer, onFullScreen: onFullScreen)
     }
 
     @MainActor
@@ -66,19 +69,33 @@ private struct MenuAnchor: NSViewRepresentable {
         var surface: PlayerMenuModel.Surface
         var onSchedule: () -> Void
         var onMiniPlayer: () -> Void
+        var onFullScreen: () -> Void
         private var actions: [MenuAction] = []
         private var openMenu: NSMenu?
 
-        init(model: AppModel, surface: PlayerMenuModel.Surface, onSchedule: @escaping () -> Void, onMiniPlayer: @escaping () -> Void) {
+        init(
+            model: AppModel,
+            surface: PlayerMenuModel.Surface,
+            onSchedule: @escaping () -> Void,
+            onMiniPlayer: @escaping () -> Void,
+            onFullScreen: @escaping () -> Void
+        ) {
             self.model = model
             self.surface = surface
             self.onSchedule = onSchedule
             self.onMiniPlayer = onMiniPlayer
+            self.onFullScreen = onFullScreen
         }
 
         @objc nonisolated func pop(_ sender: NSButton) {
             MainActor.assumeIsolated {
-                let built = NativeMenuBuilder.menu(model: model, surface: surface, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
+                let built = NativeMenuBuilder.menu(
+                    model: model,
+                    surface: surface,
+                    onSchedule: onSchedule,
+                    onMiniPlayer: onMiniPlayer,
+                    onFullScreen: onFullScreen
+                )
                 actions = built.actions
                 openMenu = built.menu
                 let button = sender
@@ -116,7 +133,8 @@ enum NativeMenuBuilder {
         model: AppModel,
         surface: PlayerMenuModel.Surface,
         onSchedule: @escaping () -> Void,
-        onMiniPlayer: @escaping () -> Void
+        onMiniPlayer: @escaping () -> Void,
+        onFullScreen: @escaping () -> Void
     ) -> Built {
         var actions: [MenuAction] = []
         let menu = NSMenu()
@@ -131,20 +149,22 @@ enum NativeMenuBuilder {
                 let themeItem = submenu("Theme", themes)
                 themeItem.setAccessibilityLabel("Theme")
                 menu.addItem(themeItem)
-            case .showVideo:
-                let on = model.settings.showsVideo
-                let entry = actionItem("Show video", identifier: "show-video", actions: &actions) {
-                    model.setShowsVideo(!model.settings.showsVideo)
-                }
-                entry.state = on ? .on : .off
-                entry.setAccessibilityValue(on ? "1" : "0")
-                menu.addItem(entry)
+            case .fullScreen:
+                menu.addItem(actionItem("Full Screen", identifier: "full-screen-menu", actions: &actions) {
+                    DispatchQueue.main.async(execute: onFullScreen)
+                })
             case .showInfo:
                 menu.addItem(submenu(item.title, infoMenu(model: model)))
             case .schedule:
                 menu.addItem(actionItem(item.title, identifier: "schedule", actions: &actions, perform: onSchedule))
             case .miniPlayer:
-                menu.addItem(actionItem(item.title, identifier: "mini-player", actions: &actions) {
+                menu.addItem(actionItem(
+                    item.title,
+                    identifier: "mini-player",
+                    key: "l",
+                    modifiers: [.command, .shift],
+                    actions: &actions
+                ) {
                     DispatchQueue.main.async(execute: onMiniPlayer)
                 })
             case .dock:
@@ -195,12 +215,14 @@ enum NativeMenuBuilder {
         _ title: String,
         identifier: String,
         key: String = "",
+        modifiers: NSEvent.ModifierFlags = [.command],
         actions: inout [MenuAction],
         perform: @escaping () -> Void
     ) -> NSMenuItem {
         let action = MenuAction(perform)
         actions.append(action)
         let item = NSMenuItem(title: title, action: #selector(MenuAction.fire(_:)), keyEquivalent: key)
+        item.keyEquivalentModifierMask = key.isEmpty ? [] : modifiers
         item.target = action
         item.isEnabled = true
         item.identifier = NSUserInterfaceItemIdentifier(identifier)

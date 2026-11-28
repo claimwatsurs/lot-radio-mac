@@ -4,11 +4,7 @@ import AppKit
 
 struct PopoverView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.releaseScreenshot) private var releaseScreenshot
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var showSchedule: Bool
-    @State private var hoveringVideo = false
 
     init(showsSchedule: Bool = false) {
         _showSchedule = State(initialValue: showsSchedule)
@@ -16,13 +12,8 @@ struct PopoverView: View {
 
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
 
-    private var chromeVisible: Bool {
-        releaseScreenshot || voiceOver || hoveringVideo
-    }
-
     private var windowHeight: CGFloat {
         if showSchedule { return 320 }
-        if model.settings.showsVideo { return CGFloat(MainWindowMetrics.videoWindowHeight) }
         return CGFloat(MainWindowMetrics.compactHeight)
     }
 
@@ -30,9 +21,6 @@ struct PopoverView: View {
         VStack(spacing: 0) {
             if showSchedule {
                 ScheduleOverlay(onClose: { showSchedule = false })
-            } else if model.settings.showsVideo {
-                header
-                videoStage
             } else {
                 compactBar
             }
@@ -46,8 +34,8 @@ struct PopoverView: View {
         .onAppear {
             model.notePictureDemandChanged()
             model.windowMetricsChanged?()
+            DispatchQueue.main.async { model.windowMetricsChanged?() }
         }
-        .onChange(of: model.settings.showsVideo) { _, _ in model.windowMetricsChanged?() }
         .onChange(of: showSchedule) { _, open in model.noteScheduleOpen(open) }
         .onKeyPress(.upArrow) {
             model.adjustVolume(by: 0.1)
@@ -77,49 +65,64 @@ struct PopoverView: View {
         )
     }
 
-    private var header: some View {
-        HStack(spacing: 8) {
-            statusDot
-            Text("THE LOT RADIO")
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(Theme.muted)
-            Spacer(minLength: 0)
-            AirPlayControl()
-            NativeMenuButton(surface: .main, onSchedule: toggleSchedule, onMiniPlayer: popOutToMiniPlayer)
-                .frame(width: 28, height: 28)
-        }
-        .padding(.horizontal, 10)
-        .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.titleBarHeight))
-    }
-
     private var compactBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                statusDot
-                Text("THE LOT RADIO")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(Theme.muted)
-                Text(model.nowPlaying?.title ?? "The Lot Radio")
+        let name = model.nowPlaying?.title ?? "The Lot Radio"
+        return HStack(spacing: 4) {
+            statusDot
+                .layoutPriority(2)
+            Text(name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(0)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .help(name)
+            playButton
+                .layoutPriority(2)
+            VolumeBar(
+                value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
+                accent: accent
+            )
+            .frame(minWidth: 120, idealWidth: 120, maxWidth: 140)
+            .layoutPriority(2)
+            AirPlayControl()
+                .layoutPriority(2)
+            Button(action: popOutToMiniPlayer) {
+                Image(systemName: "pip.enter")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                NativeMenuButton(surface: .main, onSchedule: toggleSchedule, onMiniPlayer: popOutToMiniPlayer)
                     .frame(width: 28, height: 28)
             }
-            HStack(spacing: 8) {
-                playButton
-                VolumeBar(
-                    value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
-                    accent: accent
-                )
-                .frame(minWidth: 120)
-                AirPlayControl()
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .focusable(false)
+            .foregroundStyle(.white)
+            .accessibilityLabel("Open mini player")
+            .accessibilityIdentifier("open-mini-player")
+            .layoutPriority(2)
+            Button(action: toggleFullScreen) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 28, height: 28)
             }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .focusable(false)
+            .foregroundStyle(.white)
+            .accessibilityLabel("Full screen")
+            .accessibilityIdentifier("full-screen")
+            .layoutPriority(2)
+            NativeMenuButton(
+                surface: .main,
+                onSchedule: toggleSchedule,
+                onMiniPlayer: popOutToMiniPlayer,
+                onFullScreen: toggleFullScreen
+            )
+            .frame(width: 28, height: 28)
+            .layoutPriority(2)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
+        .frame(minWidth: CGFloat(MainWindowMetrics.width), maxWidth: CGFloat(MainWindowMetrics.width))
         .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.compactHeight))
     }
 
@@ -139,64 +142,10 @@ struct PopoverView: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .focusable(false)
         .foregroundStyle(.white)
         .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
         .accessibilityIdentifier("play-pause")
-    }
-
-    private var videoStage: some View {
-        Color.black
-            .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.videoHeight))
-            .overlay {
-                VideoSurface(
-                    player: model.player,
-                    gravity: .resizeAspect,
-                    showsPlaceholder: model.videoMissing || model.player.currentItem == nil,
-                    attached: true,
-                    generation: model.videoGeneration
-                )
-            }
-            .overlay { hoverControls }
-            .accessibilityIdentifier("video-surface")
-            .onHover { hoveringVideo = $0 }
-            .onTapGesture(count: 2) { toggleFullScreen() }
-    }
-
-    private var hoverControls: some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 8) {
-                playButton
-                VolumeBar(
-                    value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
-                    accent: accent
-                )
-                .frame(minWidth: 120, maxWidth: 160)
-                Spacer(minLength: 0)
-                Button(action: toggleFullScreen) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Full screen")
-                .accessibilityIdentifier("full-screen")
-                Button(action: popOutToMiniPlayer) {
-                    Image(systemName: "pip.enter")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open mini player")
-                .accessibilityIdentifier("open-mini-player")
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(.black.opacity(0.55))
-            .opacity(chromeVisible ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: chromeVisible)
-        }
     }
 
     private func toggleSchedule() {

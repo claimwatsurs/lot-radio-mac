@@ -10,7 +10,8 @@ public struct AppSettings: Equatable, Sendable {
     public var reopenPinnedMiniPlayer: Bool
     public var accentTheme: AccentTheme
     public var miniLayout: MiniPlayerLayout
-    /// When true, the menu-bar window shows the 16:9 picture. Off is the compact audio bar.
+    /// Retired as a control. The menu-bar window is always the compact bar.
+    /// The value is still stored so an older default does not come back as a switch.
     public var showsVideo: Bool
     /// Cmd-Shift-L stays registered while this is on.
     public var globalShortcutEnabled: Bool

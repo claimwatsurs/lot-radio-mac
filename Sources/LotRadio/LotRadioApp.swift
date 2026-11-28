@@ -106,16 +106,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applyMainWindowFrame() {
-        let height: Double
-        if model?.mainScheduleOpen == true {
-            height = 320
-        } else if model?.settings.showsVideo == true {
-            height = MainWindowMetrics.videoWindowHeight
-        } else {
-            height = MainWindowMetrics.compactHeight
-        }
+        let height: Double = model?.mainScheduleOpen == true ? 320 : MainWindowMetrics.compactHeight
         let size = NSSize(width: CGFloat(MainWindowMetrics.width), height: CGFloat(height))
         if let uiTestWindow {
+            uiTestWindow.contentMinSize = size
+            uiTestWindow.contentMaxSize = size
             uiTestWindow.setContentSize(size)
         }
         guard let window = NSApp.keyWindow else { return }
@@ -123,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if id == "lot-radio-mini" || id == "lot-radio-fullscreen" || window.title == "Mini Player" { return }
         if window === uiTestWindow { return }
         if window.frame.height > 0, window.frame.height < 24 { return }
+        window.contentMinSize = size
+        window.contentMaxSize = size
         let top = window.frame.maxY
         var frame = window.frame
         frame.size = size
@@ -409,6 +406,8 @@ enum MenuBarExtraDismissal {
     static func close() {
         for window in NSApp.windows where window.isVisible {
             if window.identifier?.rawValue == "lot-radio-mini" { continue }
+            if window.identifier?.rawValue == "lot-radio-fullscreen" { continue }
+            if window.title == "Lot Radio" || window.title == "Mini Player" { continue }
             if window.frame.height < 48 { continue }
             window.orderOut(nil)
         }

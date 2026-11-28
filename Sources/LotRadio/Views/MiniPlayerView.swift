@@ -11,22 +11,13 @@ final class MiniPlayerChrome: ObservableObject {
 
 struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var chrome: MiniPlayerChrome
-    @FocusState private var compactFullScreenFocused: Bool
     @State private var showSchedule = false
-
-    private var showControls: Bool {
-        chrome.pointerInside || chrome.adjustingVolume
-    }
 
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
 
     var body: some View {
         videoBody
             .focusEffectDisabled()
-        .contextMenu {
-            Button("Full Screen") { toggleFullScreen() }
-        }
         .overlay {
             if showSchedule {
                 ScheduleOverlay(onClose: { showSchedule = false })
@@ -57,86 +48,59 @@ struct MiniPlayerView: View {
     }
 
     private var videoBody: some View {
-        VStack(spacing: 0) {
-            VideoSurface(
-                player: model.player,
-                gravity: .resizeAspect,
-                showsPlaceholder: model.videoMissing,
-                attached: true,
-                generation: model.videoGeneration
-            )
-            .accessibilityIdentifier("video-surface")
-                .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                .onTapGesture(count: 2) { toggleFullScreen() }
-            statusStrip
-            bottomBar
-        }
-        .background(Color.black)
-    }
-
-    private var compactBody: some View {
-        VStack(spacing: 0) {
-            statusStrip
-            bottomBar
-        }
-        .background(Color.black)
-    }
-
-    private var statusStrip: some View {
-        let status = OnAirStatus.make(
-            isPlaying: model.isPlaying,
-            isReconnecting: {
-                if case .reconnecting = model.playbackState { return true }
-                return false
-            }(),
-            showTitle: model.nowPlaying?.title
-        )
-        return HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.nowPlaying?.title ?? "The Lot Radio")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(status.subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.muted)
+        GeometryReader { geo in
+            let videoHeight = geo.size.width * 9.0 / 16.0
+            VStack(spacing: 0) {
+                Color.black
+                    .frame(width: geo.size.width, height: videoHeight)
+                    .overlay {
+                        VideoSurface(
+                            player: model.player,
+                            gravity: .resizeAspect,
+                            showsPlaceholder: model.videoMissing || model.player.currentItem == nil,
+                            attached: true,
+                            generation: model.videoGeneration
+                        )
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        MiniResizeGrip().frame(width: 18, height: 18)
+                    }
+                    .onTapGesture(count: 2) { toggleFullScreen() }
+                bottomBar
+                    .frame(width: geo.size.width, height: max(geo.size.height - videoHeight, CGFloat(MiniPlayerMetrics.barHeight)))
             }
-            Spacer(minLength: 0)
-            Text(status.title)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(status == .live ? Color.black : .white)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(statusColor(status), in: Capsule())
-                .accessibilityLabel(status.title)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-        .onChange(of: status) { _, newValue in
-            AccessibilityNotification.Announcement(newValue.title).post()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .onAppear {
+            DispatchQueue.main.async {
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            }
         }
     }
 
-    private func statusColor(_ status: OnAirStatus) -> Color {
-        switch status {
-        case .live: return Color(red: 0.35, green: 0.78, blue: 0.42)
-        case .restream: return accent
-        case .offline: return Color.gray.opacity(0.7)
-        case .reconnecting: return Color.gray.opacity(0.85)
-        }
+    private var onAir: OnAirStatus {
+        let reconnecting: Bool
+        if case .reconnecting = model.playbackState { reconnecting = true } else { reconnecting = false }
+        return OnAirStatus.make(isPlaying: model.isPlaying, isReconnecting: reconnecting, showTitle: model.nowPlaying?.title)
     }
 
     private var bottomBar: some View {
-        HStack {
-            Button(action: toggleFullScreen) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .accessibilityLabel("Full screen")
-            Spacer()
+        let name = model.nowPlaying?.title ?? "The Lot Radio"
+        let swatch = OnAirSwatch.forStatus(onAir)
+        return HStack(spacing: 8) {
+            Circle()
+                .fill(Color(red: swatch.red, green: swatch.green, blue: swatch.blue))
+                .frame(width: 8, height: 8)
+                .accessibilityLabel(onAir.subtitle)
+            Text(name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(0)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .help(name)
             Button(action: model.togglePlayback) {
                 Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                     .frame(width: 28, height: 28)
@@ -145,26 +109,49 @@ struct MiniPlayerView: View {
             .focusEffectDisabled()
             .foregroundStyle(.white)
             .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-            Spacer()
+            .accessibilityIdentifier("play-pause")
+            .focusable(false)
+            .layoutPriority(2)
             VolumeBar(
                 value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
                 accent: accent
             )
-            .frame(width: 90)
-            AirPlayControl()
-            NativeMenuButton(surface: .mini, onSchedule: { showSchedule.toggle() }, onMiniPlayer: toggleFromOwnMenu)
-                .frame(width: 28, height: 28)
-            Button(action: model.hideMiniPlayer) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
+            .frame(minWidth: 120, idealWidth: 120, maxWidth: 160)
+            .layoutPriority(2)
+            Button(action: toggleFullScreen) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .foregroundStyle(.white)
+            .accessibilityLabel("Full screen")
+            .accessibilityIdentifier("full-screen")
+            .focusable(false)
+            .layoutPriority(2)
+            Button(action: { model.hideMiniPlayer() }) {
+                Image(systemName: "xmark")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .focusable(false)
             .foregroundStyle(.white)
             .accessibilityLabel(MiniPlayerClose.accessibilityLabel)
+            .accessibilityIdentifier("close-mini")
+            .layoutPriority(2)
+            NativeMenuButton(
+                surface: .mini,
+                onSchedule: { showSchedule.toggle() },
+                onMiniPlayer: toggleFromOwnMenu,
+                onFullScreen: toggleFullScreen
+            )
+            .frame(width: 28, height: 28)
+            .layoutPriority(2)
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 6)
+        .frame(minWidth: CGFloat(MiniPlayerMetrics.minWidth), minHeight: CGFloat(MiniPlayerMetrics.barHeight))
+        .background(.black.opacity(0.72))
     }
 
     private func toggleFromOwnMenu() {
@@ -185,22 +172,43 @@ struct MiniPlayerView: View {
         )
     }
 
-    private var themeSwatches: some View {
-        HStack(spacing: 6) {
-            ForEach(AccentTheme.allCases, id: \.self) { theme in
-                Button {
-                    model.setAccent(theme)
-                } label: {
-                    Circle()
-                        .fill(Theme.accentColor(for: theme))
-                        .frame(width: 12, height: 12)
-                        .overlay(
-                            Circle().stroke(Color.white.opacity(model.settings.accentTheme == theme ? 0.9 : 0), lineWidth: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(theme.title)
-            }
+}
+
+/// Bottom-right grip. Drags keep the window at 16:9 and never below the minimum.
+struct MiniResizeGrip: NSViewRepresentable {
+    func makeNSView(context: Context) -> GripView {
+        let view = GripView()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityIdentifier("resize-mini")
+        view.setAccessibilityLabel("Resize mini player")
+        return view
+    }
+
+    func updateNSView(_ nsView: GripView, context: Context) {}
+
+    final class GripView: NSView {
+        private var startScreenX: CGFloat = 0
+        private var startWidth: CGFloat = 0
+        override var acceptsFirstResponder: Bool { false }
+
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .crosshair)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            startScreenX = NSEvent.mouseLocation.x
+            startWidth = window?.frame.width ?? 0
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let window else { return }
+            let dx = NSEvent.mouseLocation.x - startScreenX
+            let next = MiniPlayerMetrics.size(forWidth: startWidth + dx)
+            var frame = window.frame
+            let oldHeight = frame.height
+            frame.size = NSSize(width: next.width, height: next.height)
+            frame.origin.y -= next.height - oldHeight
+            window.setFrame(frame, display: true)
         }
     }
 }

@@ -20,7 +20,6 @@ final class FullScreenPlayerController: NSObject {
     private var window: NSWindow?
     private var escapeMonitor: Any?
     private var savedPresentation: NSApplication.PresentationOptions?
-    private weak var hiddenMini: NSWindow?
 
     func bind(_ model: AppModel) {
         self.model = model
@@ -39,6 +38,8 @@ final class FullScreenPlayerController: NSObject {
             ?? NSApp.keyWindow?.screen
             ?? NSScreen.main
             ?? NSScreen.screens.first
+        model?.setFullScreenActive(true)
+        model?.hideMiniPlayer(keepingPicture: true)
         let frame = display?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 720)
         let window = NSWindow(
             contentRect: frame,
@@ -71,13 +72,12 @@ final class FullScreenPlayerController: NSObject {
         }
         window.contentView = host
         window.setFrame(frame, display: true)
-        hideMiniPlayerWhileFullScreen()
         savedPresentation = NSApp.presentationOptions
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(nil)
         self.window = window
-        model?.setFullScreenActive(true)
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 53, let self, let window = self.window, window.isKeyWindow, event.window === window else {
                 return event
@@ -103,18 +103,6 @@ final class FullScreenPlayerController: NSObject {
         SharedPlayerLayer.shared.releaseIfHostIsHidden()
         window = nil
         model?.setFullScreenActive(false)
-        if let hiddenMini {
-            hiddenMini.orderFrontRegardless()
-            self.hiddenMini = nil
-        }
-    }
-
-    private func hideMiniPlayerWhileFullScreen() {
-        guard let mini = NSApp.windows.first(where: { $0.identifier?.rawValue == "lot-radio-mini" && $0.isVisible }) else {
-            return
-        }
-        hiddenMini = mini
-        mini.orderOut(nil)
     }
 }
 
@@ -172,6 +160,8 @@ struct FullScreenVideo: View {
                 attached: true,
                 generation: model.videoGeneration
             )
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack {
                 Spacer()
                 if showSchedule {
@@ -224,34 +214,58 @@ struct FullScreenVideo: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
+            Button(action: onExit) {
+                Image(systemName: "xmark")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .focusable(false)
+            .layoutPriority(1)
+            .accessibilityLabel("Leave full screen")
+            .accessibilityIdentifier("exit-full-screen")
+            Button {
+                model.showMiniPlayer()
+                FullScreenPlayerController.shared.exitFullScreen()
+            } label: {
+                Image(systemName: "pip.enter")
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .focusable(false)
+            .layoutPriority(1)
+            .accessibilityLabel("Mini Player")
+            .accessibilityIdentifier("open-mini-player")
             Button(action: onTogglePlayback) {
                 Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
+            .focusable(false)
+            .layoutPriority(1)
+            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("play-pause")
             VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: Theme.accentColor(for: model.settings.accentTheme))
-                .frame(width: 120)
-            AirPlayControl()
+                .frame(minWidth: 120, maxWidth: 180)
+                .layoutPriority(1)
             NativeMenuButton(
                 surface: .fullScreen,
                 onSchedule: { showSchedule.toggle() },
                 onMiniPlayer: {
                     model.showMiniPlayer()
                     FullScreenPlayerController.shared.exitFullScreen()
-                }
+                },
+                onFullScreen: onExit
             )
             .frame(width: 28, height: 28)
-            Button(action: onExit) {
-                Image(systemName: "xmark")
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Leave full screen")
+            .layoutPriority(1)
         }
         .foregroundStyle(.white)
         .padding(16)
+        .frame(minWidth: 360)
         .background(.black.opacity(0.55))
         .onHover { inside in
             hovering = inside

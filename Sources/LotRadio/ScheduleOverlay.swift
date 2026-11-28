@@ -20,6 +20,8 @@ struct ScheduleOverlay: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .focusable(false)
                 .foregroundStyle(Theme.text)
                 .accessibilityLabel("Close schedule")
                 .accessibilityIdentifier("schedule-close")

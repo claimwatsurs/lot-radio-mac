@@ -262,9 +262,13 @@ final class AppModel: ObservableObject {
     }
 
     /// Hides the window only. Playback continues.
-    func hideMiniPlayer() {
+    /// `keepingPicture` is for the moment full screen takes over, so the audio
+    /// rendition is not bounced off and back on.
+    func hideMiniPlayer(keepingPicture: Bool = false) {
         isMiniPlayerVisible = false
-        notePictureDemandChanged()
+        if !keepingPicture {
+            notePictureDemandChanged()
+        }
         if !isTerminating {
             var next = settings
             next.reopenPinnedMiniPlayer = false

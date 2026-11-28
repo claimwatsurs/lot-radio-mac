@@ -11,10 +11,9 @@ final class MiniPlayerWindow: NSWindow {
 /// A normal, activating window. Borderless and draggable, 16:9, no traffic lights. Not always on top.
 @MainActor
 final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
-    static let aspect = NSSize(width: 16, height: 9)
-    static let compactAspect = NSSize(width: 16, height: 3)
-
     private var panel: NSWindow?
+    private var isClamping = false
+    private var hideGeneration = 0
     private var layout: MiniPlayerLayout = .video
     private weak var model: AppModel?
     private let defaults: UserDefaults
@@ -41,10 +40,20 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
 
     func setVisible(_ visible: Bool) {
         if visible {
+            hideGeneration += 1
             show()
         } else {
-            panel?.orderOut(nil)
-            model?.logger.event("miniPlayer.hide")
+            hideGeneration += 1
+            let token = hideGeneration
+            let panel = panel
+            // Wait until the ••• menu has closed. Ordering the window out
+            // while the menu is still tracking flashes a black screen.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.hideGeneration == token else { return }
+                panel?.orderOut(nil)
+                SharedPlayerLayer.shared.releaseIfHostIsHidden()
+                self.model?.logger.event("miniPlayer.hide")
+            }
         }
     }
 
@@ -67,6 +76,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         restoreFrame(on: panel)
         panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(nil)
         panel.contentView?.layoutSubtreeIfNeeded()
         model?.logger.event("miniPlayer.shown", metadata: [
             "visible": String(panel.isVisible),
@@ -76,8 +86,9 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> NSWindow {
+        let initial = MiniPlayerMetrics.size(forWidth: 480)
         let panel = MiniPlayerWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 270),
+            contentRect: NSRect(x: 0, y: 0, width: initial.width, height: initial.height),
             styleMask: [.borderless, .resizable],
             backing: .buffered,
             defer: false
@@ -91,8 +102,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isMovableByWindowBackground = true
-        panel.contentAspectRatio = Self.aspect
-        panel.minSize = NSSize(width: 320, height: 180)
+        applySizeLimits(to: panel)
         applyWindowLevel(to: panel)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
@@ -107,13 +117,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         }
         self.layout = layout
         guard let panel else { return }
-        if layout.locksSixteenByNine {
-            panel.contentAspectRatio = Self.aspect
-            panel.minSize = NSSize(width: 320, height: 180)
-        } else {
-            panel.contentAspectRatio = Self.compactAspect
-            panel.minSize = NSSize(width: 320, height: 60)
-        }
+        applySizeLimits(to: panel)
         if restoringFrame {
             restoreFrame(on: panel)
         }
@@ -123,6 +127,15 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         _ = on
         guard let panel else { return }
         applyWindowLevel(to: panel)
+    }
+
+    /// The picture stays 16:9. The window is that picture plus the bar, so a single
+    /// content aspect ratio would squash the bar. The resize clamp holds the video ratio.
+    private func applySizeLimits(to panel: NSWindow) {
+        panel.contentMinSize = NSSize(width: CGFloat(MiniPlayerMetrics.minWidth), height: CGFloat(MiniPlayerMetrics.minHeight))
+        panel.minSize = panel.contentMinSize
+        panel.contentMaxSize = NSSize(width: CGFloat(MiniPlayerMetrics.maxWidth), height: CGFloat(MiniPlayerMetrics.maxHeight))
+        panel.maxSize = panel.contentMaxSize
     }
 
     private func applyWindowLevel(to panel: NSWindow) {
@@ -170,13 +183,8 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             return
         }
         let saved = NSRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
-        let minHeight: CGFloat = layout == .compact ? 56 : 160
-        let candidate: NSRect
-        if saved.width >= 280, saved.height >= minHeight {
-            candidate = saved
-        } else {
-            candidate = NSRect(origin: saved.origin, size: panel.frame.size)
-        }
+        let fitted = MiniPlayerMetrics.size(forWidth: saved.width)
+        let candidate = NSRect(x: saved.origin.x, y: saved.origin.y, width: fitted.width, height: fitted.height)
         panel.setFrame(clamped(candidate, fallbackSize: panel.frame.size), display: false)
     }
 
@@ -226,6 +234,20 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
+        guard let panel, !isClamping else {
+            saveFrame()
+            return
+        }
+        let fitted = MiniPlayerMetrics.size(forWidth: panel.frame.width)
+        if abs(panel.frame.width - fitted.width) > 1 || abs(panel.frame.height - fitted.height) > 1 {
+            isClamping = true
+            var frame = panel.frame
+            let oldHeight = frame.height
+            frame.size = NSSize(width: fitted.width, height: fitted.height)
+            frame.origin.y -= fitted.height - oldHeight
+            panel.setFrame(frame, display: true)
+            isClamping = false
+        }
         saveFrame()
     }
 
