@@ -191,10 +191,18 @@ final class LotRadioUITests: XCTestCase {
     private func assertScheduleOpensAndCloses(in window: XCUIElement) {
         openMenu(in: window)
         app.menuItems["Schedule"].click()
-        let close = app.buttons["schedule-close"]
+        let close = window.buttons["schedule-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 4))
-        let times = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Times in '")).firstMatch
-        XCTAssertTrue(times.waitForExistence(timeout: 3))
+        let times = window.descendants(matching: .any)["schedule-tz-label"]
+        XCTAssertTrue(times.waitForExistence(timeout: 4))
+        XCTAssertTrue(times.isHittable)
+        let label = times.label
+        XCTAssertTrue(label.hasPrefix("Times in "), "time-zone label was \(label)")
+        let zone = String(label.dropFirst("Times in ".count))
+        XCTAssertFalse(zone.isEmpty, "time-zone label was \(label)")
+        for raw in ["CST", "CDT", "EST", "EDT", "MST", "MDT", "PST", "PDT"] {
+            XCTAssertNotEqual(zone, raw, "time-zone label should use the short name, got \(label)")
+        }
         close.click()
         XCTAssertTrue(close.waitForNonExistence(timeout: 3))
         openMenu(in: window)

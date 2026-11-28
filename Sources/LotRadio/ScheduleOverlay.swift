@@ -8,6 +8,7 @@ struct ScheduleOverlay: View {
 
     var body: some View {
         let rows = ScheduleBoardListing.today(in: model.schedule, at: Date())
+        let note = ScheduleBoardListing.timeZoneNote()
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Schedule")
@@ -26,9 +27,14 @@ struct ScheduleOverlay: View {
                 .accessibilityLabel("Close schedule")
                 .accessibilityIdentifier("schedule-close")
             }
-            Text(ScheduleBoardListing.timeZoneNote())
+            Text(note)
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+                .accessibilityIdentifier("schedule-tz-label")
+                .accessibilityLabel(note)
             if let error = model.scheduleError, model.schedule.isEmpty {
                 Text(error)
                     .font(.system(size: 12))
