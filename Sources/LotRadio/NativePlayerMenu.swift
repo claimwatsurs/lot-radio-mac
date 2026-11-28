@@ -3,8 +3,31 @@ import LotRadioCore
 import SwiftUI
 
 /// Pops a native menu from the ••• button. The menu floats above the window.
-struct NativeMenuButton: NSViewRepresentable {
+struct NativeMenuButton: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.releaseScreenshot) private var releaseScreenshot
+    var onSchedule: () -> Void
+    var onMiniPlayer: () -> Void
+
+    var body: some View {
+        Group {
+            if releaseScreenshot {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+            } else {
+                MenuAnchor(model: model, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
+                    .frame(width: 28, height: 28)
+            }
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("player-menu")
+    }
+}
+
+private struct MenuAnchor: NSViewRepresentable {
+    var model: AppModel
     var onSchedule: () -> Void
     var onMiniPlayer: () -> Void
 
