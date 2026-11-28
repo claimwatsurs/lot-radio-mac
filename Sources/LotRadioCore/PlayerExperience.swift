@@ -5,6 +5,7 @@ public enum PlayerMenuModel: Sendable {
     public struct Item: Equatable, Identifiable, Sendable {
         public enum ID: String, Equatable, Sendable {
             case share
+            case schedule
             case miniPlayer
             case theme
             case layout
@@ -20,20 +21,23 @@ public enum PlayerMenuModel: Sendable {
         public var title: String
         public var section: String
         public var systemImage: String
+        /// Native submenu. The menu does not navigate in place.
+        public var opensSubmenu: Bool
     }
 
     public static func items() -> [Item] {
         [
-            Item(id: .share, title: "Share", section: "Share", systemImage: "square.and.arrow.up"),
-            Item(id: .miniPlayer, title: "Mini Player", section: "Player", systemImage: "pip"),
-            Item(id: .theme, title: "Theme", section: "Player", systemImage: "paintpalette"),
-            Item(id: .layout, title: "Layout", section: "Player", systemImage: "rectangle.3.group"),
-            Item(id: .dock, title: "Show in Dock", section: "Player", systemImage: "dock.rectangle"),
-            Item(id: .shortcut, title: "Global shortcut", section: "Player", systemImage: "command"),
-            Item(id: .showInfo, title: "Show Info", section: "Lot Radio", systemImage: "info.circle"),
-            Item(id: .website, title: "Open thelotradio.com", section: "Lot Radio", systemImage: "safari"),
-            Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle"),
-            Item(id: .quit, title: "Quit", section: "Quit", systemImage: "power"),
+            Item(id: .share, title: "Share", section: "Share", systemImage: "square.and.arrow.up", opensSubmenu: true),
+            Item(id: .miniPlayer, title: "Mini Player", section: "Player", systemImage: "pip", opensSubmenu: false),
+            Item(id: .theme, title: "Theme", section: "Player", systemImage: "paintpalette", opensSubmenu: true),
+            Item(id: .layout, title: "Layout", section: "Player", systemImage: "rectangle.3.group", opensSubmenu: true),
+            Item(id: .dock, title: "Show in Dock", section: "Player", systemImage: "dock.rectangle", opensSubmenu: false),
+            Item(id: .shortcut, title: "Global shortcut", section: "Player", systemImage: "command", opensSubmenu: false),
+            Item(id: .schedule, title: "Schedule", section: "Lot Radio", systemImage: "calendar", opensSubmenu: false),
+            Item(id: .showInfo, title: "Show Info", section: "Lot Radio", systemImage: "info.circle", opensSubmenu: true),
+            Item(id: .website, title: "Open thelotradio.com", section: "Lot Radio", systemImage: "safari", opensSubmenu: false),
+            Item(id: .about, title: "About", section: "Lot Radio", systemImage: "questionmark.circle", opensSubmenu: false),
+            Item(id: .quit, title: "Quit", section: "Quit", systemImage: "power", opensSubmenu: false),
         ]
     }
 
@@ -61,6 +65,24 @@ public enum MiniPlayerClose: Sendable {
     /// Hides the window and leaves playback as it was, the same as Cmd-Shift-L.
     public static func hide(wasPlaying: Bool) -> Outcome {
         Outcome(windowVisible: false, keepsPlayback: wasPlaying)
+    }
+}
+
+public struct OnAirSwatch: Equatable, Sendable {
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+
+    public static let live = OnAirSwatch(red: 0.22, green: 0.78, blue: 0.38)
+    public static let restream = OnAirSwatch(red: 0.93, green: 0.62, blue: 0.16)
+    public static let offline = OnAirSwatch(red: 0.56, green: 0.56, blue: 0.58)
+
+    public static func forStatus(_ status: OnAirStatus) -> OnAirSwatch {
+        switch status {
+        case .live: return .live
+        case .restream: return .restream
+        case .offline, .reconnecting: return .offline
+        }
     }
 }
 
@@ -170,8 +192,19 @@ public enum ScheduleBoardListing: Sendable {
         }
     }
 
-    public static func timeZoneNote(_ timeZone: TimeZone = .current) -> String {
-        let name = timeZone.abbreviation() ?? timeZone.identifier
-        return "Times in \(name)"
+    /// "CST" and "CDT" both read as "CT". The same collapse applies to ET, MT, and PT.
+    public static func shortZoneName(_ timeZone: TimeZone, at date: Date = Date()) -> String {
+        let name = timeZone.abbreviation(for: date) ?? timeZone.identifier
+        switch name {
+        case "CST", "CDT": return "CT"
+        case "EST", "EDT": return "ET"
+        case "MST", "MDT": return "MT"
+        case "PST", "PDT": return "PT"
+        default: return name
+        }
+    }
+
+    public static func timeZoneNote(_ timeZone: TimeZone = .current, at date: Date = Date()) -> String {
+        "Times in \(shortZoneName(timeZone, at: date))"
     }
 }

@@ -71,6 +71,32 @@ final class AppSettingsTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
+    func testEverySettingPersistsAcrossANewStore() {
+        let suite = "LotRadioTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        let store = UserDefaultsSettingsStore(defaults: defaults)
+        var saved = AppSettings.default
+        saved.volume = 0.33
+        saved.isMuted = true
+        saved.accentTheme = .ocean
+        saved.miniLayout = .compact
+        saved.globalShortcutEnabled = false
+        saved.showsDockIcon = true
+        saved.didShowMenuBarHint = true
+        store.save(saved)
+        let reloaded = UserDefaultsSettingsStore(defaults: defaults).load()
+        XCTAssertEqual(reloaded.volume, 0.33)
+        XCTAssertTrue(reloaded.isMuted)
+        XCTAssertEqual(reloaded.accentTheme, .ocean)
+        XCTAssertEqual(reloaded.miniLayout, .compact)
+        XCTAssertFalse(reloaded.globalShortcutEnabled)
+        XCTAssertTrue(reloaded.showsDockIcon)
+        XCTAssertTrue(reloaded.didShowMenuBarHint)
+        XCTAssertFalse(reloaded.keepMiniPlayerOnTop)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
     func testStalePinIsIgnoredAndDoesNotReopen() {
         let suite = "LotRadioTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

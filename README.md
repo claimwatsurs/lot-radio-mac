@@ -2,7 +2,7 @@
 
 A personal macOS menu-bar app for listening to [The Lot Radio](https://www.thelotradio.com/), the independent 24/7 station broadcasting from a shipping container in Greenpoint, Brooklyn.
 
-Click the menu-bar icon to play or pause, adjust volume, see what's on if the site published a schedule, and open a mini player window with live video. The app discovers the current stream address from the official website when it can, and it keeps all logs on your Mac.
+Click the menu-bar icon to play or pause, adjust volume, and open a mini player window with live video. The window is a title bar and the picture. Schedule and the other settings live in the ••• menu. The app discovers the current stream address from the official website when it can, and it keeps all logs on your Mac.
 
 This is a personal listener. It is not affiliated with, endorsed by, or published by The Lot Radio Inc. Use it only for your own listening, follow their [terms of use](https://www.thelotradio.com/terms-of-use), and consider supporting the station if you enjoy it.
 
@@ -48,9 +48,11 @@ That URL sometimes changes, which is why the app tries to read the current one f
 
 ## What it does
 
-- Lives in the menu bar (icon, no title). Show in Dock can add a Dock icon.
-- Play / pause and volume in a compact dark popover, with a live indicator.
-- Optional mini player: a normal window, not always on top, with video, resize, and drag.
+- Lives in the menu bar (icon, no title). Show in Dock, in the ••• menu, can add a Dock icon.
+- The popover is a title bar (live dot, name, AirPlay, •••) and a 16:9 video. Volume, full screen, and the mini player fade in over the picture.
+- The live dot is green, amber, or gray for Live, Restream, and Offline.
+- Schedule opens from the ••• menu and slides over the video. The native menu is the same in the mini player.
+- Optional mini player: a normal window on the current Space, not always on top, with video, resize, and drag. Close hides it and leaves the audio playing.
 - Auto-discovers the livestream URL from https://www.thelotradio.com/. If that fails, it uses a built-in fallback.
 - Shows the current program when the homepage includes a schedule.
 - Reconnects automatically with backoff if the stream drops.

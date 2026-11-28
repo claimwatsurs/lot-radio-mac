@@ -59,6 +59,10 @@ struct NoVideoPlaceholder: View {
             Text("No video in this stream")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .padding(.horizontal, 16)
         }
         .accessibilityLabel("No video in this stream")
     }

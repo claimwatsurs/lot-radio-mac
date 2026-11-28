@@ -33,7 +33,7 @@ jobs:
 
       - name: Render release screenshots
         run: |
-          out="docs/screenshots/0.3.5"
+          out="docs/screenshots/0.3.6"
           mkdir -p "$out"
           swift run --disable-sandbox LotRadio --screenshots "$out"
           find "$out" -name '*.png' -print
@@ -43,7 +43,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-screenshots
-          path: docs/screenshots/0.3.5/*.png
+          path: docs/screenshots/0.3.6/*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -58,6 +58,36 @@ jobs:
           echo "$info" | grep -q arm64
           echo "$info" | grep -q x86_64
           echo "$info" | grep -q "are:"
+
+      - name: UI tests and screen recording
+        run: |
+          mkdir -p dist/uitest /tmp/uitest-shots
+          printf '%s\n' "$PWD/dist/LotRadio.app" > /tmp/lotradio-app-path
+          screencapture -v "$PWD/dist/uitest/ui-test.mov" >/tmp/screencapture.log 2>&1 &
+          echo $! > /tmp/rec.pid
+          sleep 1
+          set +e
+          xcodebuild test \
+            -project UITests/LotRadioUITests.xcodeproj \
+            -scheme LotRadioUITests \
+            -destination 'platform=macOS' \
+            -resultBundlePath dist/uitest/result \
+            CODE_SIGNING_ALLOWED=NO
+          status=$?
+          set -e
+          if [ -f /tmp/rec.pid ]; then kill -INT "$(cat /tmp/rec.pid)" || true; fi
+          sleep 2
+          mkdir -p dist/uitest/shots
+          cp -R /tmp/uitest-shots/. dist/uitest/shots/ || true
+          exit "$status"
+
+      - name: Upload UI test recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-recording
+          path: dist/uitest/**
+          if-no-files-found: warn
 
       - name: Upload unsigned app zip
         uses: actions/upload-artifact@v4

@@ -4,7 +4,7 @@ import LotRadioCore
 import SwiftUI
 
 enum LotRadioVersion {
-    static let marketing = "0.3.5"
+    static let marketing = "0.3.6"
 }
 
 @main
@@ -12,7 +12,7 @@ enum LotRadioMain {
     static func main() {
         let args = CommandLine.arguments
         if let flag = args.firstIndex(of: "--screenshots") {
-            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.5"
+            let path = flag + 1 < args.count ? args[flag + 1] : "docs/screenshots/0.3.6"
             MainActor.assumeIsolated {
                 ReleaseScreenshots.render(to: URL(fileURLWithPath: path, isDirectory: true))
             }
@@ -69,6 +69,21 @@ struct LotRadioApp: App {
             appDelegate.miniPanel.attach(model: model)
             appDelegate.miniPanel.setVisible(visible)
         }
+
+        if CommandLine.arguments.contains("--uitest") {
+            Window("Lot Radio", id: "uitest-main") {
+                PopoverView()
+                    .environmentObject(model)
+                    .onAppear {
+                        model.start()
+                        appDelegate.attach(model: model)
+                        appDelegate.miniPanel.attach(model: model)
+                        model.showMiniPlayer()
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+            }
+            .defaultSize(width: 360, height: 280)
+        }
     }
 }
 
@@ -116,7 +131,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let showsDock = model?.settings.showsDockIcon ?? false
-        NSApp.setActivationPolicy(showsDock ? .regular : .accessory)
+        if CommandLine.arguments.contains("--uitest") {
+            NSApp.setActivationPolicy(.regular)
+        } else {
+            NSApp.setActivationPolicy(showsDock ? .regular : .accessory)
+        }
         installQuitMenu()
         installStatusItemClickMonitor()
         applyGlobalShortcut(model?.settings.globalShortcutEnabled ?? true)

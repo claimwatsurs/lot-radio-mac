@@ -13,8 +13,7 @@ struct MiniPlayerView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var chrome: MiniPlayerChrome
     @FocusState private var compactFullScreenFocused: Bool
-    @State private var menuOpen = false
-    @State private var menuPage: PlayerMenuPage = .root
+    @State private var showSchedule = false
 
     private var showControls: Bool {
         chrome.pointerInside || chrome.adjustingVolume
@@ -34,10 +33,9 @@ struct MiniPlayerView: View {
         .contextMenu {
             Button("Full Screen") { toggleFullScreen() }
         }
-        .overlay(alignment: .topTrailing) {
-            if menuOpen {
-                PlayerMenuPanel(page: $menuPage, onMiniPlayer: { model.showMiniPlayer() }, onClose: { menuOpen = false })
-                    .padding(8)
+        .overlay {
+            if showSchedule {
+                ScheduleOverlay(onClose: { showSchedule = false })
             }
         }
         .overlay(alignment: .top) {
@@ -152,7 +150,8 @@ struct MiniPlayerView: View {
             )
             .frame(width: 90)
             AirPlayControl()
-            PlayerMenuButton(isOpen: $menuOpen)
+            NativeMenuButton(onSchedule: { showSchedule.toggle() }, onMiniPlayer: toggleFromOwnMenu)
+                .frame(width: 28, height: 28)
             Button(action: model.hideMiniPlayer) {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .semibold))
@@ -164,6 +163,14 @@ struct MiniPlayerView: View {
         }
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
+    }
+
+    private func toggleFromOwnMenu() {
+        if model.isMiniPlayerVisible {
+            model.hideMiniPlayer()
+        } else {
+            model.showMiniPlayer()
+        }
     }
 
     private func toggleFullScreen() {

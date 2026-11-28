@@ -83,7 +83,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
             defer: false
         )
         panel.identifier = NSUserInterfaceItemIdentifier("lot-radio-mini")
-        panel.title = ""
+        panel.title = "Mini Player"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.hidesOnDeactivate = false
@@ -127,6 +127,10 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
 
     private func applyWindowLevel(to panel: NSWindow) {
         panel.level = .normal
+        // Bring the window onto the space the user is already on. Do not show it on every space.
+        var behavior = NSWindow.CollectionBehavior.moveToActiveSpace
+        behavior.remove(.canJoinAllSpaces)
+        panel.collectionBehavior = behavior
     }
 
     private func installContent(on panel: NSWindow) {

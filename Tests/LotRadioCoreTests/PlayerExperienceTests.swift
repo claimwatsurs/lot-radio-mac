@@ -8,8 +8,12 @@ final class PlayerExperienceTests: XCTestCase {
         let second = PlayerMenuModel.items().map(\.id)
         XCTAssertEqual(first, second)
         XCTAssertEqual(first, [
-            .share, .miniPlayer, .theme, .layout, .dock, .shortcut, .showInfo, .website, .about, .quit,
+            .share, .miniPlayer, .theme, .layout, .dock, .shortcut, .schedule, .showInfo, .website, .about, .quit,
         ])
+        XCTAssertEqual(
+            PlayerMenuModel.items().filter(\.opensSubmenu).map(\.id),
+            [.share, .theme, .layout, .showInfo]
+        )
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("airplay") })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("pin") })
         XCTAssertEqual(PlayerMenuModel.sections().map(\.name), ["Share", "Player", "Lot Radio", "Quit"])
@@ -87,6 +91,26 @@ final class PlayerExperienceTests: XCTestCase {
             menuOpen: false,
             voiceOver: false
         ))
+    }
+
+    func testLiveStatusColors() {
+        XCTAssertEqual(OnAirSwatch.forStatus(.live), .live)
+        XCTAssertEqual(OnAirSwatch.forStatus(.restream), .restream)
+        XCTAssertEqual(OnAirSwatch.forStatus(.offline), .offline)
+        XCTAssertEqual(OnAirSwatch.forStatus(.reconnecting), .offline)
+        XCTAssertGreaterThan(OnAirSwatch.live.green, OnAirSwatch.live.red)
+        XCTAssertGreaterThan(OnAirSwatch.restream.red, OnAirSwatch.restream.blue)
+        XCTAssertEqual(OnAirSwatch.offline.red, OnAirSwatch.offline.green)
+    }
+
+    func testCentralTimeLabelDropsStandardOrDaylight() {
+        let chicago = TimeZone(identifier: "America/Chicago")!
+        let winter = ISO8601DateFormatter().date(from: "2026-01-15T18:00:00Z")!
+        let summer = ISO8601DateFormatter().date(from: "2026-07-15T18:00:00Z")!
+        XCTAssertEqual(ScheduleBoardListing.timeZoneNote(chicago, at: winter), "Times in CT")
+        XCTAssertEqual(ScheduleBoardListing.timeZoneNote(chicago, at: summer), "Times in CT")
+        let newYork = TimeZone(identifier: "America/New_York")!
+        XCTAssertEqual(ScheduleBoardListing.shortZoneName(newYork, at: winter), "ET")
     }
 
     func testClosingTheMiniPlayerHidesItWithoutStoppingAudio() {

@@ -143,6 +143,7 @@ struct PlayerMenuPanel: View {
     private func activate(_ id: PlayerMenuModel.Item.ID) {
         switch id {
         case .share: page = .share
+        case .schedule: onClose()
         case .miniPlayer: onMiniPlayer()
         case .theme: page = .theme
         case .layout: page = .layout

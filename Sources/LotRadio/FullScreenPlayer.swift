@@ -82,10 +82,9 @@ final class FullScreenPlayerController: NSObject {
                 return event
             }
             if self.escapeRelay.menuOpen {
-                self.escapeRelay.closeRequest += 1
-            } else {
-                self.exitFullScreen()
+                return event
             }
+            self.exitFullScreen()
             return nil
         }
     }
@@ -128,8 +127,7 @@ struct FullScreenVideo: View {
     @State private var hovering = false
     @State private var lastActivity = Date()
     @State private var now = Date()
-    @State private var menuOpen = false
-    @State private var menuPage: PlayerMenuPage = .root
+    @State private var showSchedule = false
     @State private var cursorHidden = false
     @State private var lastPointer: CGPoint?
 
@@ -153,7 +151,7 @@ struct FullScreenVideo: View {
             now: now,
             lastActivity: lastActivity,
             hovering: hovering,
-            menuOpen: menuOpen,
+            menuOpen: showSchedule,
             voiceOver: voiceOver
         )
     }
@@ -164,12 +162,10 @@ struct FullScreenVideo: View {
             VideoSurface(player: player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
             VStack {
                 Spacer()
-                if menuOpen {
-                    HStack {
-                        Spacer()
-                        PlayerMenuPanel(page: $menuPage, onMiniPlayer: { model.showMiniPlayer() }, onClose: { menuOpen = false })
-                            .padding(12)
-                    }
+                if showSchedule {
+                    ScheduleOverlay(onClose: { showSchedule = false })
+                        .frame(maxWidth: 420)
+                        .padding(24)
                 }
                 bottomBar
                     .opacity(barVisible ? 1 : 0)
@@ -178,10 +174,6 @@ struct FullScreenVideo: View {
                         value: barVisible
                     )
             }
-        }
-        .onChange(of: menuOpen) { _, open in escapeRelay.menuOpen = open }
-        .onChange(of: escapeRelay.closeRequest) { _, _ in
-            if menuPage != .root { menuPage = .root } else { menuOpen = false }
         }
         .onContinuousHover { phase in
             if case .active(let point) = phase {
@@ -195,14 +187,14 @@ struct FullScreenVideo: View {
         }
         .onKeyPress(phases: .down) { press in
             if press.key == .escape {
-                if menuOpen {
-                    if menuPage != .root { menuPage = .root } else { menuOpen = false }
+                if showSchedule {
+                    showSchedule = false
                 } else {
                     onExit()
                 }
                 return .handled
             }
-            if !menuOpen { noteActivity() }
+            if !showSchedule { noteActivity() }
             return .ignored
         }
         .task {
@@ -229,7 +221,11 @@ struct FullScreenVideo: View {
             VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: Theme.accentColor(for: model.settings.accentTheme))
                 .frame(width: 120)
             AirPlayControl()
-            PlayerMenuButton(isOpen: $menuOpen)
+            NativeMenuButton(
+                onSchedule: { showSchedule.toggle() },
+                onMiniPlayer: { model.showMiniPlayer() }
+            )
+            .frame(width: 28, height: 28)
             Button(action: onExit) {
                 Image(systemName: "xmark")
                     .frame(width: 28, height: 28)

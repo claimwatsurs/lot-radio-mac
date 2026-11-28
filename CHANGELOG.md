@@ -5,6 +5,22 @@ All notable changes to Lot Radio Player are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2026-11-28
+
+### Changed
+
+- The main window is a title bar and the video. Now and Schedule tabs are gone. AirPlay sits in the title bar. Volume, full screen, and the mini player are overlays that fade when the pointer leaves. Reduce Motion hides them without a fade.
+- Schedule is a ••• item. It slides over the video and closes with its X or by choosing Schedule again. Audio keeps playing. The time-zone label reads "Times in CT", not "CST".
+- The ••• button opens a native menu in the main window and the mini player. Theme, Layout, Show Info, and Share are submenus. A choice applies and the menu closes. Esc or a click outside dismisses it.
+- The live dot is green for Live, amber for Restream, and gray for Offline.
+
+### Fixed
+
+- Theme checkmarks follow the selected theme. Show in Dock and the global shortcut show on or off and toggle on every click. Settings still persist in UserDefaults.
+- The mini player opens on the current Space. Closing it from its own menu does not leave a black screen.
+
+Screenshots and the UI-test recording are uploaded by CI.
+
 ## [0.3.5] - 2026-11-27
 
 ### Fixed
@@ -134,7 +150,8 @@ This build, after `f1f5b8d`. `CFBundleShortVersionString` is `0.3.0`.
 - Reconnect after a drop, stall recovery, and Now Playing controls. Quit shuts the player down.
 - macOS CI that builds an unsigned universal app and uploads it as `LotRadio-unsigned`.
 
-[0.3.5]: https://github.com/claimwatsurs/lot-radio-mac/compare/7bff645...HEAD
+[0.3.6]: https://github.com/claimwatsurs/lot-radio-mac/compare/38a7b75...HEAD
+[0.3.5]: https://github.com/claimwatsurs/lot-radio-mac/compare/7bff645...38a7b75
 [0.3.4]: https://github.com/claimwatsurs/lot-radio-mac/compare/ce6045a...7bff645
 [0.3.3]: https://github.com/claimwatsurs/lot-radio-mac/compare/4562504...ce6045a
 [0.3.2]: https://github.com/claimwatsurs/lot-radio-mac/compare/a6b3273...4562504

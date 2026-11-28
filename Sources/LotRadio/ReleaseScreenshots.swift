@@ -16,12 +16,26 @@ enum ReleaseScreenshots {
             model.playbackState = .playing
             model.volume = 0.72
 
-            try render("popover-now.png", directory: directory, width: 320, view: popover(.now, model: model))
-            try render("popover-schedule.png", directory: directory, width: 320, view: popover(.schedule, model: model))
+            try render("popover-now.png", directory: directory, width: 360, view: popover(schedule: false, model: model))
+            try render("popover-schedule.png", directory: directory, width: 360, view: popover(schedule: true, model: model))
+            let offline = sampleModel(theme: .lotYellow, layout: .video)
+            offline.playbackState = .idle
+            offline.nowPlaying = shows.live
+            try render("popover-offline.png", directory: directory, width: 360, view: popover(schedule: false, model: offline))
+            let restream = sampleModel(theme: .lotYellow, layout: .video)
+            restream.playbackState = .playing
+            restream.nowPlaying = Show(
+                id: "picks",
+                title: "Staff Picks Restream",
+                start: shows.live.start,
+                end: shows.live.end,
+                artists: ["Guest"],
+                genres: ["House"],
+                blurb: "A restream."
+            )
+            try render("popover-restream.png", directory: directory, width: 360, view: popover(schedule: false, model: restream))
             try render("mini-player.png", directory: directory, size: CGSize(width: 480, height: 400), view: mini(model: model, layout: .video))
-            try render("menu.png", directory: directory, width: 280, view: menuPanel(.root, model: model))
-            try render("share-panel.png", directory: directory, width: 280, view: menuPanel(.share, model: model))
-            try render("info-sheet.png", directory: directory, width: 280, view: menuPanel(.info, model: model))
+            try render("mini-compact.png", directory: directory, size: CGSize(width: 480, height: 160), view: mini(model: model, layout: .compact))
             try render(
                 "fullscreen-bar.png",
                 directory: directory,
@@ -35,16 +49,8 @@ enum ReleaseScreenshots {
         }
     }
 
-    private static func menuPanel(_ page: PlayerMenuPage, model: AppModel) -> some View {
-        PlayerMenuPanel(page: .constant(page), onMiniPlayer: {}, onClose: {})
-            .environmentObject(model)
-            .padding(16)
-            .frame(maxWidth: .infinity)
-            .background(Theme.background)
-    }
-
-    private static func popover(_ tab: PopoverTab, model: AppModel) -> some View {
-        PopoverView(initialTab: tab)
+    private static func popover(schedule: Bool, model: AppModel) -> some View {
+        PopoverView(showsSchedule: schedule)
             .environmentObject(model)
     }
 
