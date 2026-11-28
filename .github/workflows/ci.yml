@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    name: Test and package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Run unit tests
+        run: swift test --parallel
+
+      - name: Render release screenshots
+        run: |
+          out="docs/screenshots/0.3.7"
+          mkdir -p "$out"
+          swift run --disable-sandbox LotRadio --screenshots "$out"
+          find "$out" -name '*.png' -print
+          test "$(find "$out" -name '*.png' | wc -l | tr -d ' ')" -ge 7
+
+      - name: Upload release screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-screenshots
+          path: docs/screenshots/0.3.7/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package unsigned app
+        run: bash Scripts/package-app.sh
+
+      - name: Upload unsigned app zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: LotRadio-unsigned
+          path: dist/LotRadio.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Verify universal binary
+        run: |
+          unzip -q dist/LotRadio.zip -d /tmp/lotradio-lipo
+          info="$(lipo -info /tmp/lotradio-lipo/LotRadio.app/Contents/MacOS/LotRadio)"
+          echo "$info"
+          echo "$info" | grep -q arm64
+          echo "$info" | grep -q x86_64
+          echo "$info" | grep -q "are:"
+
+      - name: UI tests and screen recording
+        run: |
+          mkdir -p dist/uitest /tmp/uitest-shots
+          printf '%s\n' "$PWD/dist/LotRadio.app" > /tmp/lotradio-app-path
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -hide_banner -y -f avfoundation -framerate 5 -i "1:none" \
+              "$PWD/dist/uitest/ui-test.mp4" >"$PWD/dist/uitest/ffmpeg.log" 2>&1 &
+            echo $! > /tmp/rec.pid
+            sleep 1
+          else
+            echo "ffmpeg is not installed" > "$PWD/dist/uitest/ffmpeg.log"
+          fi
+          set +e
+          xcodebuild test \
+            -project UITests/LotRadioUITests.xcodeproj \
+            -scheme LotRadioUITests \
+            -destination 'platform=macOS' \
+            -resultBundlePath dist/uitest/result \
+            CODE_SIGNING_ALLOWED=NO
+          status=$?
+          set -e
+          if [ -f /tmp/rec.pid ]; then kill -INT "$(cat /tmp/rec.pid)" || true; fi
+          sleep 2
+          mkdir -p dist/uitest/shots
+          cp -R /tmp/uitest-shots/. dist/uitest/shots/ || true
+          exit "$status"
+
+      - name: Upload UI test recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-recording
+          path: dist/uitest/**
+          if-no-files-found: warn
