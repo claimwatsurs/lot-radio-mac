@@ -88,9 +88,8 @@ final class PlayerExperienceTests: XCTestCase {
         presentation.miniVisible = false
         presentation.showsVideo = true
         XCTAssertNil(presentation.owner)
-        XCTAssertTrue(MainWindowMetrics.isSixteenByNine(width: MainWindowMetrics.width, height: MainWindowMetrics.videoHeight))
-        XCTAssertEqual(MainWindowMetrics.videoWindowHeight, MainWindowMetrics.titleBarHeight + MainWindowMetrics.videoHeight)
-        XCTAssertGreaterThanOrEqual(MainWindowMetrics.width, 360)
+        XCTAssertEqual(MainWindowMetrics.width, 360)
+        XCTAssertEqual(MainWindowMetrics.compactHeight, 48)
         let clamped = MiniPlayerMetrics.size(forWidth: 40)
         XCTAssertEqual(clamped.width, MiniPlayerMetrics.minWidth)
         XCTAssertEqual(clamped.height, MiniPlayerMetrics.minHeight)
