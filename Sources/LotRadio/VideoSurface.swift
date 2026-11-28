@@ -11,16 +11,24 @@ final class SharedPlayerLayer {
     private weak var host: NSView?
 
     func claim(view: NSView, player: AVPlayer, gravity: AVLayerVideoGravity) {
+        guard view.window?.isVisible == true else { return }
         layer.player = player
         layer.videoGravity = gravity
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
         view.wantsLayer = true
-        if layer.superlayer !== view.layer {
-            layer.removeFromSuperlayer()
-            view.layer?.addSublayer(layer)
-            host = view
-        }
+        layer.removeFromSuperlayer()
+        view.layer?.addSublayer(layer)
+        host = view
         layer.frame = view.bounds
+        view.setAccessibilityIdentifier("video-player")
+        view.setAccessibilityValue(layer.player == nil ? "detached" : "attached")
+    }
+
+    /// Drop the layer when its host window is gone so the next visible surface can take it.
+    func releaseIfHostIsHidden() {
+        guard host?.window?.isVisible != true else { return }
+        layer.removeFromSuperlayer()
+        host = nil
     }
 
     func releaseIfHost(_ view: NSView) {
@@ -35,16 +43,21 @@ struct VideoSurface: View {
     let player: AVPlayer
     var gravity: AVLayerVideoGravity = .resizeAspect
     var showsPlaceholder: Bool = false
+    var attached: Bool = true
+    var generation: Int = 0
 
     var body: some View {
         ZStack {
             Color.black
-            if showsPlaceholder || player.currentItem == nil {
-                NoVideoPlaceholder()
-            } else {
+            if attached && !showsPlaceholder && player.currentItem != nil {
                 PlayerLayerHost(player: player, gravity: gravity)
+                    .id(generation)
+            } else {
+                NoVideoPlaceholder()
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("video-surface")
     }
 }
 
@@ -106,6 +119,7 @@ private struct PlayerLayerHost: NSViewRepresentable {
 
         func claim() {
             guard let player else { return }
+            SharedPlayerLayer.shared.releaseIfHostIsHidden()
             SharedPlayerLayer.shared.claim(view: self, player: player, gravity: gravity)
         }
     }

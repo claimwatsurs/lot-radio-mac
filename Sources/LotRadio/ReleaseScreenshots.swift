@@ -15,15 +15,21 @@ enum ReleaseScreenshots {
             model.schedule = [shows.live, shows.later, shows.morning]
             model.playbackState = .playing
             model.volume = 0.72
+            model.settings.showsVideo = false
 
-            try render("main-window.png", directory: directory, width: 360, view: popover(schedule: false, model: model))
-            try render("popover-schedule.png", directory: directory, width: 360, view: popover(schedule: true, model: model))
+            try render("main-window.png", directory: directory, width: 420, view: popover(schedule: false, model: model))
+            var video = model
+            video.settings.showsVideo = true
+            try render("main-window-video.png", directory: directory, width: 420, view: popover(schedule: false, model: video))
+            try render("popover-schedule.png", directory: directory, width: 420, view: popover(schedule: true, model: video))
             let offline = sampleModel(theme: .lotYellow, layout: .video)
             offline.playbackState = .idle
             offline.nowPlaying = shows.live
-            try render("popover-offline.png", directory: directory, width: 360, view: popover(schedule: false, model: offline))
+            offline.settings.showsVideo = true
+            try render("popover-offline.png", directory: directory, width: 420, view: popover(schedule: false, model: offline))
             let restream = sampleModel(theme: .lotYellow, layout: .video)
             restream.playbackState = .playing
+            restream.settings.showsVideo = true
             restream.nowPlaying = Show(
                 id: "picks",
                 title: "Staff Picks Restream",
@@ -33,9 +39,8 @@ enum ReleaseScreenshots {
                 genres: ["House"],
                 blurb: "A restream."
             )
-            try render("popover-restream.png", directory: directory, width: 360, view: popover(schedule: false, model: restream))
-            try render("mini-player.png", directory: directory, size: CGSize(width: 480, height: 400), view: mini(model: model, layout: .video))
-            try render("mini-compact.png", directory: directory, size: CGSize(width: 480, height: 160), view: mini(model: model, layout: .compact))
+            try render("popover-restream.png", directory: directory, width: 420, view: popover(schedule: false, model: restream))
+            try render("mini-player.png", directory: directory, size: CGSize(width: 480, height: 400), view: mini(model: video, layout: .video))
             try render(
                 "fullscreen-bar.png",
                 directory: directory,

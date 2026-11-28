@@ -10,6 +10,8 @@ public struct AppSettings: Equatable, Sendable {
     public var reopenPinnedMiniPlayer: Bool
     public var accentTheme: AccentTheme
     public var miniLayout: MiniPlayerLayout
+    /// When true, the menu-bar window shows the 16:9 picture. Off is the compact audio bar.
+    public var showsVideo: Bool
     /// Cmd-Shift-L stays registered while this is on.
     public var globalShortcutEnabled: Bool
     /// When true, the app also shows a Dock icon.
@@ -24,6 +26,7 @@ public struct AppSettings: Equatable, Sendable {
         reopenPinnedMiniPlayer: false,
         accentTheme: .lotYellow,
         miniLayout: .video,
+        showsVideo: false,
         globalShortcutEnabled: true,
         showsDockIcon: false,
         didShowMenuBarHint: false
@@ -36,6 +39,7 @@ public struct AppSettings: Equatable, Sendable {
         reopenPinnedMiniPlayer: Bool = false,
         accentTheme: AccentTheme = .lotYellow,
         miniLayout: MiniPlayerLayout = .video,
+        showsVideo: Bool = false,
         globalShortcutEnabled: Bool = true,
         showsDockIcon: Bool = false,
         didShowMenuBarHint: Bool = false
@@ -46,6 +50,7 @@ public struct AppSettings: Equatable, Sendable {
         self.reopenPinnedMiniPlayer = reopenPinnedMiniPlayer
         self.accentTheme = accentTheme
         self.miniLayout = miniLayout
+        self.showsVideo = showsVideo
         self.globalShortcutEnabled = globalShortcutEnabled
         self.showsDockIcon = showsDockIcon
         self.didShowMenuBarHint = didShowMenuBarHint
@@ -69,6 +74,7 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
     public static let reopenMiniPlayerKey = "LotRadio.reopenPinnedMiniPlayer"
     public static let accentKey = "LotRadio.accentTheme"
     public static let layoutKey = "LotRadio.miniLayout"
+    public static let showsVideoKey = "LotRadio.showsVideo"
     public static let shortcutKey = "LotRadio.globalShortcutEnabled"
     public static let dockIconKey = "LotRadio.showsDockIcon"
     public static let menuBarHintKey = "LotRadio.didShowMenuBarHint"
@@ -94,6 +100,7 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
             reopenPinnedMiniPlayer: false,
             accentTheme: AccentTheme(rawValue: defaults.string(forKey: Self.accentKey) ?? "") ?? .lotYellow,
             miniLayout: MiniPlayerLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .video,
+            showsVideo: defaults.bool(forKey: Self.showsVideoKey),
             globalShortcutEnabled: defaults.object(forKey: Self.shortcutKey) == nil
                 ? true
                 : defaults.bool(forKey: Self.shortcutKey),
@@ -107,6 +114,7 @@ public final class UserDefaultsSettingsStore: SettingsStore, @unchecked Sendable
         defaults.set(settings.isMuted, forKey: Self.mutedKey)
         defaults.set(settings.accentTheme.rawValue, forKey: Self.accentKey)
         defaults.set(settings.miniLayout.rawValue, forKey: Self.layoutKey)
+        defaults.set(settings.showsVideo, forKey: Self.showsVideoKey)
         defaults.set(settings.globalShortcutEnabled, forKey: Self.shortcutKey)
         defaults.set(settings.showsDockIcon, forKey: Self.dockIconKey)
         defaults.set(settings.didShowMenuBarHint, forKey: Self.menuBarHintKey)

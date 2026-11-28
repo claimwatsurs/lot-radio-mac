@@ -8,7 +8,7 @@ public enum PlayerMenuModel: Sendable {
             case schedule
             case miniPlayer
             case theme
-            case layout
+            case showVideo
             case dock
             case shortcut
             case showInfo
@@ -30,7 +30,7 @@ public enum PlayerMenuModel: Sendable {
             Item(id: .share, title: "Share", section: "Share", systemImage: "square.and.arrow.up", opensSubmenu: true),
             Item(id: .miniPlayer, title: "Mini Player", section: "Player", systemImage: "pip", opensSubmenu: false),
             Item(id: .theme, title: "Theme", section: "Player", systemImage: "paintpalette", opensSubmenu: true),
-            Item(id: .layout, title: "Layout", section: "Player", systemImage: "rectangle.3.group", opensSubmenu: true),
+            Item(id: .showVideo, title: "Show video", section: "Player", systemImage: "video", opensSubmenu: false),
             Item(id: .dock, title: "Show in Dock", section: "Player", systemImage: "dock.rectangle", opensSubmenu: false),
             Item(id: .shortcut, title: "Global shortcut", section: "Player", systemImage: "command", opensSubmenu: false),
             Item(id: .schedule, title: "Schedule", section: "Lot Radio", systemImage: "calendar", opensSubmenu: false),
@@ -51,6 +51,18 @@ public enum PlayerMenuModel: Sendable {
             }
         }
         return grouped
+    }
+
+    /// Items that change the window they are opened from. Show video only changes the menu-bar window.
+    public static func items(for surface: Surface) -> [Item] {
+        items().filter { item in
+            if item.id == .showVideo { return surface == .main }
+            return true
+        }
+    }
+
+    public enum Surface: String, Sendable {
+        case main, mini, fullScreen
     }
 }
 
@@ -115,6 +127,47 @@ public enum FullScreenChromeTimer: Sendable {
 
     public static func animatesFade(reduceMotion: Bool) -> Bool {
         !reduceMotion
+    }
+}
+
+/// Which surface, if any, should decode and draw the picture. Audio keeps playing either way.
+public struct VideoPresentation: Equatable, Sendable {
+    public enum Surface: String, Equatable, Sendable {
+        case main, mini, fullScreen
+    }
+
+    public var showsVideo: Bool
+    public var miniVisible: Bool
+    public var fullScreen: Bool
+
+    public init(showsVideo: Bool = false, miniVisible: Bool = false, fullScreen: Bool = false) {
+        self.showsVideo = showsVideo
+        self.miniVisible = miniVisible
+        self.fullScreen = fullScreen
+    }
+
+    /// Full screen wins, then the mini player, then the menu-bar window when Show video is on.
+    public var owner: Surface? {
+        if fullScreen { return .fullScreen }
+        if miniVisible { return .mini }
+        if showsVideo { return .main }
+        return nil
+    }
+
+    public var decodesVideo: Bool { owner != nil }
+}
+
+public enum MainWindowMetrics: Sendable {
+    public static let width: Double = 420
+    public static let titleBarHeight: Double = 36
+    public static let videoHeight: Double = 236
+    public static let videoWindowHeight: Double = 272
+    public static let compactHeight: Double = 88
+
+    public static func isSixteenByNine(width: Double, height: Double) -> Bool {
+        guard height > 1 else { return false }
+        let ratio = width / height
+        return abs(ratio - (16.0 / 9.0)) < 0.08
     }
 }
 

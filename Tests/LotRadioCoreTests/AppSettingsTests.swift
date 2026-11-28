@@ -58,6 +58,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(store.load().globalShortcutEnabled)
         XCTAssertFalse(store.load().showsDockIcon)
         XCTAssertFalse(store.load().didShowMenuBarHint)
+        XCTAssertFalse(store.load().showsVideo)
         defaults.set(false, forKey: UserDefaultsSettingsStore.shortcutKey)
         XCTAssertFalse(store.load().globalShortcutEnabled)
 
@@ -84,6 +85,7 @@ final class AppSettingsTests: XCTestCase {
         saved.globalShortcutEnabled = false
         saved.showsDockIcon = true
         saved.didShowMenuBarHint = true
+        saved.showsVideo = true
         store.save(saved)
         let reloaded = UserDefaultsSettingsStore(defaults: defaults).load()
         XCTAssertEqual(reloaded.volume, 0.33)
@@ -93,6 +95,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(reloaded.globalShortcutEnabled)
         XCTAssertTrue(reloaded.showsDockIcon)
         XCTAssertTrue(reloaded.didShowMenuBarHint)
+        XCTAssertTrue(reloaded.showsVideo)
         XCTAssertFalse(reloaded.keepMiniPlayerOnTop)
         defaults.removePersistentDomain(forName: suite)
     }

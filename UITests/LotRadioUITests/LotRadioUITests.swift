@@ -27,6 +27,9 @@ final class LotRadioUITests: XCTestCase {
         snap("main-menu")
         walkSubmenus(in: main)
         assertOceanChecked(in: main)
+        assertNoLayoutItem()
+        assertShowVideoResizes(main)
+        assertMenuItemsHaveAnEffect(in: main)
         toggle("Show in Dock, off", becomes: "Show in Dock, on", in: main)
         XCTAssertTrue(dockShowsLotRadio(), "Show in Dock did not put Lot Radio in the Dock")
         toggle("Show in Dock, on", becomes: "Show in Dock, off", in: main)
@@ -63,14 +66,33 @@ final class LotRadioUITests: XCTestCase {
         XCTAssertTrue(mini.waitForExistence(timeout: 8))
         openMenu(in: mini)
         snap("mini-menu")
+        XCTAssertFalse(app.menuItems["Layout"].exists)
+        XCTAssertFalse(app.menuItems["Show video"].exists)
         assertOceanChecked(in: mini)
         openMenu(in: mini)
         app.menuItems["Mini Player"].click()
         XCTAssertTrue(mini.waitForNonExistence(timeout: 4))
 
         openMenu(in: main)
+        app.menuItems["Show video"].click()
+        windowHover(main)
+        main.buttons["full-screen"].click()
+        let full = app.windows.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }
+        let fullMenu = full?.buttons["player-menu"] ?? app.buttons["player-menu"]
+        XCTAssertTrue(fullMenu.waitForExistence(timeout: 4))
+        fullMenu.click()
+        XCTAssertFalse(app.menuItems["Layout"].exists)
+        XCTAssertFalse(app.menuItems["Themes"].exists)
         app.menuItems["Mini Player"].click()
         XCTAssertTrue(mini.waitForExistence(timeout: 6))
+        let player = mini.descendants(matching: .any)["video-player"]
+        XCTAssertTrue(player.waitForExistence(timeout: 4))
+        XCTAssertEqual(player.value as? String, "attached")
+        XCTAssertGreaterThan(player.frame.width, 0)
+    }
+
+    private func windowHover(_ window: XCUIElement) {
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).hover()
     }
 
     private func openMenu(in window: XCUIElement) {
@@ -79,6 +101,61 @@ final class LotRadioUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 6))
         button.click()
         XCTAssertTrue(app.menuItems["Theme"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.menuItems["Layout"].exists)
+        XCTAssertFalse(app.menuItems["Themes"].exists)
+        XCTAssertFalse(app.menuItems["Video + Info"].exists)
+    }
+
+    private func assertNoLayoutItem() {
+        openMenu(in: app.windows["Lot Radio"])
+        XCTAssertFalse(app.menuItems["Layout"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
+    private func videoSurface(in window: XCUIElement) -> XCUIElement {
+        window.descendants(matching: .any)["video-surface"]
+    }
+
+    private func assertShowVideoResizes(_ window: XCUIElement) {
+        XCTAssertFalse(videoSurface(in: window).exists)
+        XCTAssertLessThan(window.frame.height, 180)
+        openMenu(in: window)
+        app.menuItems["Show video"].click()
+        let video = videoSurface(in: window)
+        XCTAssertTrue(video.waitForExistence(timeout: 4))
+        XCTAssertGreaterThanOrEqual(video.frame.width, 300)
+        let ratio = video.frame.width / max(video.frame.height, 1)
+        XCTAssertGreaterThan(ratio, 1.6)
+        XCTAssertLessThan(ratio, 2.0)
+        window.buttons["play-pause"].click()
+        XCTAssertGreaterThanOrEqual(video.frame.width, 300)
+        openMenu(in: window)
+        app.menuItems["Show video"].click()
+        XCTAssertTrue(video.waitForNonExistence(timeout: 4))
+        XCTAssertLessThan(window.frame.height, 180)
+    }
+
+    private func assertMenuItemsHaveAnEffect(in window: XCUIElement) {
+        openMenu(in: window)
+        app.menuItems["Share"].click()
+        XCTAssertTrue(app.menuItems["Copy Link"].waitForExistence(timeout: 3))
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        openMenu(in: window)
+        app.menuItems["Show Info"].click()
+        XCTAssertTrue(app.menuItems["Show Info"].exists || window.staticTexts["Show Info"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
+        openMenu(in: window)
+        let site = app.menuItems["Open thelotradio.com"]
+        XCTAssertTrue(site.waitForExistence(timeout: 2))
+        XCTAssertTrue(site.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        openMenu(in: window)
+        let quit = app.menuItems["Quit"]
+        XCTAssertTrue(quit.waitForExistence(timeout: 2))
+        XCTAssertTrue(quit.isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
     }
 
     private func openMenuBarExtra() {
@@ -136,10 +213,6 @@ final class LotRadioUITests: XCTestCase {
         app.menuItems["Theme"].click()
         XCTAssertTrue(app.menuItems["Ocean"].waitForExistence(timeout: 3))
         app.menuItems["Ocean"].click()
-        openMenu(in: window)
-        app.menuItems["Layout"].click()
-        XCTAssertTrue(app.menuItems["Compact"].waitForExistence(timeout: 3))
-        app.menuItems["Video"].click()
         openMenu(in: window)
         app.menuItems["Show Info"].click()
         snap("show-info")

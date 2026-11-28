@@ -26,6 +26,10 @@ final class AppModel: ObservableObject {
     @Published var showMenuBarHint = false
     @Published var scheduleError: String?
     @Published var videoMissing = false
+    /// Bumped whenever the picture should move to a different surface.
+    @Published var videoGeneration = 0
+    @Published var isFullScreen = false
+    var mainScheduleOpen = false
     @Published var hotkeyNotice: String?
     @Published var dockRefusal: String?
     @Published var menuBarIconOnScreen = true
@@ -53,6 +57,8 @@ final class AppModel: ObservableObject {
     private var didRestoreMiniPlayer = false
     private var videoCheckTask: Task<Void, Never>?
     private var triedVideoVariant = false
+    private var audioStreamURL: URL?
+    private var usingVideoRendition = false
 
     var isPlaying: Bool {
         if case .playing = playbackState { return true }
@@ -162,6 +168,8 @@ final class AppModel: ObservableObject {
         let resolution = await resolver.resolve()
         guard PlaybackSession.recoveryMayApply(startedGeneration: generation, token: session) else { return }
         resolved = resolution
+        audioStreamURL = resolution.url
+        usingVideoRendition = false
         logger.event("stream.resolved", metadata: [
             "source": resolution.source.rawValue,
             "url": resolution.url.absoluteString,
@@ -246,6 +254,7 @@ final class AppModel: ObservableObject {
         let alreadyVisible = isMiniPlayerVisible
         isMiniPlayerVisible = true
         rememberOpenState()
+        notePictureDemandChanged()
         logger.event("miniPlayer.open")
         if alreadyVisible {
             bringMiniPlayerForward?()
@@ -255,6 +264,7 @@ final class AppModel: ObservableObject {
     /// Hides the window only. Playback continues.
     func hideMiniPlayer() {
         isMiniPlayerVisible = false
+        notePictureDemandChanged()
         if !isTerminating {
             var next = settings
             next.reopenPinnedMiniPlayer = false
@@ -273,6 +283,47 @@ final class AppModel: ObservableObject {
         store.save(settings)
         pinChanged?(false)
         logger.event("miniPlayer.pin", metadata: ["on": "false"])
+    }
+
+    var windowMetricsChanged: (() -> Void)?
+
+    /// Persisted picture for the menu-bar window. Off is the compact audio bar.
+    func setShowsVideo(_ on: Bool) {
+        var next = settings
+        next.showsVideo = on
+        settings = next
+        store.save(settings)
+        notePictureDemandChanged()
+        windowMetricsChanged?()
+        logger.event("video.shown", metadata: ["on": String(on)])
+    }
+
+    func noteScheduleOpen(_ open: Bool) {
+        mainScheduleOpen = open
+        windowMetricsChanged?()
+    }
+
+    func setFullScreenActive(_ on: Bool) {
+        guard isFullScreen != on else { return }
+        isFullScreen = on
+        notePictureDemandChanged()
+    }
+
+    var wantsPicture: Bool {
+        VideoPresentation(
+            showsVideo: settings.showsVideo,
+            miniVisible: isMiniPlayerVisible,
+            fullScreen: isFullScreen
+        ).decodesVideo
+    }
+
+    func notePictureDemandChanged() {
+        videoGeneration += 1
+        if wantsPicture {
+            if isPlaying { scheduleVideoCheck(after: 0.4) }
+        } else {
+            restoreAudioOnly()
+        }
     }
 
     func setShowsDockIcon(_ on: Bool) {
@@ -405,7 +456,7 @@ final class AppModel: ObservableObject {
         case .playing:
             reconnectAttempt = 0
             playbackState = .playing
-            scheduleVideoCheck()
+            if wantsPicture { scheduleVideoCheck(after: 5) }
         case .paused:
             if case .connecting = playbackState { break }
             if case .reconnecting = playbackState { break }
@@ -551,17 +602,29 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func scheduleVideoCheck() {
+    private func scheduleVideoCheck(after seconds: Double) {
         videoCheckTask?.cancel()
         videoCheckTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard let self, self.isPlaying else { return }
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard let self, self.isPlaying, self.wantsPicture else { return }
             await self.promoteVideoIfNeeded()
         }
     }
 
+    private func restoreAudioOnly() {
+        videoCheckTask?.cancel()
+        triedVideoVariant = false
+        videoMissing = false
+        guard usingVideoRendition, let audioStreamURL else { return }
+        usingVideoRendition = false
+        attach(url: audioStreamURL)
+        applyOutput()
+        if isPlaying { player.play() }
+    }
+
     /// The master playlist defaults to an audio rendition, so the picture stays black until we select video.
     private func promoteVideoIfNeeded() async {
+        guard wantsPicture else { return }
         let size = player.currentItem?.presentationSize ?? .zero
         guard size == .zero else {
             videoMissing = false
@@ -584,6 +647,7 @@ final class AppModel: ObservableObject {
             return
         }
         logger.event("video.fallback", metadata: ["url": video.absoluteString])
+        usingVideoRendition = true
         attach(url: video)
         applyOutput()
         player.play()

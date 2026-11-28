@@ -20,16 +20,35 @@ struct PopoverView: View {
         releaseScreenshot || voiceOver || hoveringVideo
     }
 
+    private var windowHeight: CGFloat {
+        if showSchedule { return 320 }
+        if model.settings.showsVideo { return CGFloat(MainWindowMetrics.videoWindowHeight) }
+        return CGFloat(MainWindowMetrics.compactHeight)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            header
-            videoStage
+            if showSchedule {
+                ScheduleOverlay(onClose: { showSchedule = false })
+            } else if model.settings.showsVideo {
+                header
+                videoStage
+            } else {
+                compactBar
+            }
             quitKey
         }
-        .frame(width: 360)
+        .frame(width: CGFloat(MainWindowMetrics.width), height: windowHeight)
+        .fixedSize()
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .focusEffectDisabled()
+        .onAppear {
+            model.notePictureDemandChanged()
+            model.windowMetricsChanged?()
+        }
+        .onChange(of: model.settings.showsVideo) { _, _ in model.windowMetricsChanged?() }
+        .onChange(of: showSchedule) { _, open in model.noteScheduleOpen(open) }
         .onKeyPress(.upArrow) {
             model.adjustVolume(by: 0.1)
             return .handled
@@ -59,59 +78,100 @@ struct PopoverView: View {
     }
 
     private var header: some View {
-        let swatch = OnAirSwatch.forStatus(headerStatus)
-        return HStack(spacing: 8) {
-            Circle()
-                .fill(Color(red: swatch.red, green: swatch.green, blue: swatch.blue))
-                .frame(width: 8, height: 8)
-                .accessibilityLabel(headerStatus.subtitle)
+        HStack(spacing: 8) {
+            statusDot
             Text("THE LOT RADIO")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(1.4)
                 .foregroundStyle(Theme.muted)
             Spacer(minLength: 0)
             AirPlayControl()
-            NativeMenuButton(onSchedule: toggleSchedule, onMiniPlayer: popOutToMiniPlayer)
+            NativeMenuButton(surface: .main, onSchedule: toggleSchedule, onMiniPlayer: popOutToMiniPlayer)
                 .frame(width: 28, height: 28)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.titleBarHeight))
+    }
+
+    private var compactBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                statusDot
+                Text("THE LOT RADIO")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.2)
+                    .foregroundStyle(Theme.muted)
+                Text(model.nowPlaying?.title ?? "The Lot Radio")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                NativeMenuButton(surface: .main, onSchedule: toggleSchedule, onMiniPlayer: popOutToMiniPlayer)
+                    .frame(width: 28, height: 28)
+            }
+            HStack(spacing: 8) {
+                playButton
+                VolumeBar(
+                    value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
+                    accent: accent
+                )
+                .frame(minWidth: 120)
+                AirPlayControl()
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.compactHeight))
+    }
+
+    private var statusDot: some View {
+        let swatch = OnAirSwatch.forStatus(headerStatus)
+        return Circle()
+            .fill(Color(red: swatch.red, green: swatch.green, blue: swatch.blue))
+            .frame(width: 8, height: 8)
+            .accessibilityLabel(headerStatus.subtitle)
+    }
+
+    private var playButton: some View {
+        Button(action: model.togglePlayback) {
+            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .foregroundStyle(.white)
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+        .accessibilityIdentifier("play-pause")
     }
 
     private var videoStage: some View {
-        ZStack {
-            VideoSurface(player: model.player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing || model.player.currentItem == nil)
-            if showSchedule {
-                ScheduleOverlay(onClose: { showSchedule = false })
-                    .transition(.move(edge: .trailing))
-            } else {
-                hoverControls
+        Color.black
+            .frame(width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.videoHeight))
+            .overlay {
+                VideoSurface(
+                    player: model.player,
+                    gravity: .resizeAspect,
+                    showsPlaceholder: model.videoMissing || model.player.currentItem == nil,
+                    attached: true,
+                    generation: model.videoGeneration
+                )
             }
-        }
-        .aspectRatio(16.0 / 9.0, contentMode: .fit)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .onHover { hoveringVideo = $0 }
-        .onTapGesture(count: 2) { toggleFullScreen() }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: showSchedule)
+            .overlay { hoverControls }
+            .accessibilityIdentifier("video-surface")
+            .onHover { hoveringVideo = $0 }
+            .onTapGesture(count: 2) { toggleFullScreen() }
     }
 
     private var hoverControls: some View {
         VStack {
             Spacer()
             HStack(spacing: 8) {
-                Button(action: model.togglePlayback) {
-                    Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-                .accessibilityIdentifier("play-pause")
+                playButton
                 VolumeBar(
                     value: Binding(get: { model.volume }, set: { model.setVolume($0) }),
                     accent: accent
                 )
+                .frame(minWidth: 120, maxWidth: 160)
                 Spacer(minLength: 0)
                 Button(action: toggleFullScreen) {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")

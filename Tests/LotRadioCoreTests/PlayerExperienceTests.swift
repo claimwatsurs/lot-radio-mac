@@ -8,12 +8,17 @@ final class PlayerExperienceTests: XCTestCase {
         let second = PlayerMenuModel.items().map(\.id)
         XCTAssertEqual(first, second)
         XCTAssertEqual(first, [
-            .share, .miniPlayer, .theme, .layout, .dock, .shortcut, .schedule, .showInfo, .website, .about, .quit,
+            .share, .miniPlayer, .theme, .showVideo, .dock, .shortcut, .schedule, .showInfo, .website, .about, .quit,
         ])
         XCTAssertEqual(
             PlayerMenuModel.items().filter(\.opensSubmenu).map(\.id),
-            [.share, .theme, .layout, .showInfo, .about]
+            [.share, .theme, .showInfo, .about]
         )
+        XCTAssertEqual(PlayerMenuModel.items().first { $0.id == .theme }?.title, "Theme")
+        XCTAssertFalse(PlayerMenuModel.items().contains { $0.title == "Layout" || $0.title == "Themes" })
+        XCTAssertFalse(PlayerMenuModel.items(for: .mini).contains { $0.id == .showVideo })
+        XCTAssertFalse(PlayerMenuModel.items(for: .fullScreen).contains { $0.id == .showVideo })
+        XCTAssertTrue(PlayerMenuModel.items(for: .main).contains { $0.id == .showVideo })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("airplay") })
         XCTAssertFalse(PlayerMenuModel.items().contains { $0.title.localizedCaseInsensitiveContains("pin") })
         XCTAssertEqual(PlayerMenuModel.sections().map(\.name), ["Share", "Player", "Lot Radio", "Quit"])
@@ -65,6 +70,25 @@ final class PlayerExperienceTests: XCTestCase {
         XCTAssertFalse(FullScreenChromeTimer.animatesFade(reduceMotion: true))
         XCTAssertTrue(FullScreenChromeTimer.animatesFade(reduceMotion: false))
         XCTAssertEqual(FullScreenChromeTimer.hideAfter, 2)
+    }
+
+    func testShowVideoDefaultsOffAndFullScreenTemporarilyOwnsThePicture() {
+        var presentation = VideoPresentation()
+        XCTAssertNil(presentation.owner)
+        XCTAssertFalse(presentation.decodesVideo)
+        presentation.fullScreen = true
+        XCTAssertEqual(presentation.owner, .fullScreen)
+        presentation.miniVisible = true
+        XCTAssertEqual(presentation.owner, .fullScreen)
+        presentation.fullScreen = false
+        XCTAssertEqual(presentation.owner, .mini)
+        presentation.miniVisible = false
+        XCTAssertNil(presentation.owner)
+        presentation.showsVideo = true
+        XCTAssertEqual(presentation.owner, .main)
+        XCTAssertTrue(MainWindowMetrics.isSixteenByNine(width: MainWindowMetrics.width, height: MainWindowMetrics.videoHeight))
+        XCTAssertEqual(MainWindowMetrics.videoWindowHeight, MainWindowMetrics.titleBarHeight + MainWindowMetrics.videoHeight)
+        XCTAssertGreaterThanOrEqual(MainWindowMetrics.width, 300)
     }
 
     func testBarStaysUpWhileScheduleOrTheSettingsMenuIsOpen() {

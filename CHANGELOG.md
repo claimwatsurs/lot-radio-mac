@@ -7,13 +7,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [0.3.7] - 2026-11-28
 
+### Changed
+
+- The menu-bar window opens at a fixed size and does not shrink to fit its content. Show video is off by default: a 420×88 audio bar with the live dot, title, show name, play, a volume slider, AirPlay, and •••. Turning Show video on expands it to 420×272, a title bar plus a 16:9 picture.
+- Layout is gone from every menu. Show video is the one picture control, and it only appears in the menu-bar window, where it changes the size. Show Info still has the show text.
+- Full screen and the mini player still show the picture. Opening either turns video on for that window, and leaving returns to the saved Show video setting. The player layer is reattached on each of those moves.
+- The theme item is labeled Theme in every menu.
+
 ### Fixed
 
 - The full-screen bar stays up while the ••• menu is open and while Schedule is open.
+- A white focus ring no longer flashes on play and pause.
 - About is a submenu in the menu model and in the menu that is built, because it contains the version and Show logs.
-- The UI test checks that Ocean stays checked, and Mint does not, in both windows. It opens the real menu-bar icon and no longer forces a Dock icon, so Show in Dock can change the activation policy.
 
-The main-window still is `main-window.png`.
+Stills: `main-window.png` is the compact bar and `main-window-video.png` is the 16:9 window.
 
 ## [0.3.6] - 2026-11-28
 

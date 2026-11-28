@@ -22,14 +22,8 @@ struct MiniPlayerView: View {
     private var accent: Color { Theme.accentColor(for: model.settings.accentTheme) }
 
     var body: some View {
-        Group {
-            if model.settings.miniLayout == .compact {
-                compactBody
-            } else {
-                videoBody
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: model.settings.miniLayout)
+        videoBody
+            .focusEffectDisabled()
         .contextMenu {
             Button("Full Screen") { toggleFullScreen() }
         }
@@ -64,7 +58,14 @@ struct MiniPlayerView: View {
 
     private var videoBody: some View {
         VStack(spacing: 0) {
-            VideoSurface(player: model.player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
+            VideoSurface(
+                player: model.player,
+                gravity: .resizeAspect,
+                showsPlaceholder: model.videoMissing,
+                attached: true,
+                generation: model.videoGeneration
+            )
+            .accessibilityIdentifier("video-surface")
                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                 .onTapGesture(count: 2) { toggleFullScreen() }
             statusStrip
@@ -141,6 +142,7 @@ struct MiniPlayerView: View {
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .foregroundStyle(.white)
             .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
             Spacer()
@@ -150,7 +152,7 @@ struct MiniPlayerView: View {
             )
             .frame(width: 90)
             AirPlayControl()
-            NativeMenuButton(onSchedule: { showSchedule.toggle() }, onMiniPlayer: toggleFromOwnMenu)
+            NativeMenuButton(surface: .mini, onSchedule: { showSchedule.toggle() }, onMiniPlayer: toggleFromOwnMenu)
                 .frame(width: 28, height: 28)
             Button(action: model.hideMiniPlayer) {
                 Image(systemName: "xmark")

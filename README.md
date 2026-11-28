@@ -49,7 +49,8 @@ That URL sometimes changes, which is why the app tries to read the current one f
 ## What it does
 
 - Lives in the menu bar (icon, no title). Show in Dock, in the ••• menu, can add a Dock icon.
-- The main window is a title bar (live dot, name, AirPlay, •••) and a 16:9 video. Volume, full screen, and the mini player fade in over the picture. CI names that still `main-window.png`.
+- The menu-bar window is a fixed 420-point audio bar by default: live dot, title, the current show, play, volume, AirPlay, and •••. Show video, in that ••• menu, expands it to a fixed 420×272 window with a 16:9 picture. CI names the compact still `main-window.png` and the picture still `main-window-video.png`.
+- The mini player and full screen always show the picture. Closing them returns to whatever Show video was last set to. There is no Layout submenu.
 - The live dot is green, amber, or gray for Live, Restream, and Offline.
 - Schedule opens from the ••• menu and slides over the video. The native menu is the same in the mini player.
 - Optional mini player: a normal window on the current Space, not always on top, with video, resize, and drag. Close hides it and leaves the audio playing.

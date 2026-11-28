@@ -77,6 +77,7 @@ final class FullScreenPlayerController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         self.window = window
+        model?.setFullScreenActive(true)
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 53, let self, let window = self.window, window.isKeyWindow, event.window === window else {
                 return event
@@ -99,7 +100,9 @@ final class FullScreenPlayerController: NSObject {
             self.savedPresentation = nil
         }
         window?.orderOut(nil)
+        SharedPlayerLayer.shared.releaseIfHostIsHidden()
         window = nil
+        model?.setFullScreenActive(false)
         if let hiddenMini {
             hiddenMini.orderFrontRegardless()
             self.hiddenMini = nil
@@ -162,7 +165,13 @@ struct FullScreenVideo: View {
     var body: some View {
         ZStack {
             Color.black
-            VideoSurface(player: player, gravity: .resizeAspect, showsPlaceholder: model.videoMissing)
+            VideoSurface(
+                player: player,
+                gravity: .resizeAspect,
+                showsPlaceholder: model.videoMissing,
+                attached: true,
+                generation: model.videoGeneration
+            )
             VStack {
                 Spacer()
                 if showSchedule {
@@ -221,12 +230,17 @@ struct FullScreenVideo: View {
                     .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             VolumeBar(value: Binding(get: { model.volume }, set: { model.setVolume($0) }), accent: Theme.accentColor(for: model.settings.accentTheme))
                 .frame(width: 120)
             AirPlayControl()
             NativeMenuButton(
+                surface: .fullScreen,
                 onSchedule: { showSchedule.toggle() },
-                onMiniPlayer: { model.showMiniPlayer() }
+                onMiniPlayer: {
+                    model.showMiniPlayer()
+                    FullScreenPlayerController.shared.exitFullScreen()
+                }
             )
             .frame(width: 28, height: 28)
             Button(action: onExit) {

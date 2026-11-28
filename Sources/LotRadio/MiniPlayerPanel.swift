@@ -62,7 +62,7 @@ final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
         }
         stripSystemButtons(panel)
         applyWindowLevel(to: panel)
-        applyLayout(model?.settings.miniLayout ?? .video, restoringFrame: true)
+        applyLayout(.video, restoringFrame: true)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         restoreFrame(on: panel)

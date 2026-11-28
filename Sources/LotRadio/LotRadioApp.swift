@@ -59,9 +59,13 @@ struct LotRadioApp: App {
                     }
                     appDelegate.applyDockIcon(model.settings.showsDockIcon)
                     model.restoreMiniPlayerIfNeeded()
+                    model.windowMetricsChanged = { [weak appDelegate] in
+                        appDelegate?.applyMainWindowFrame()
+                    }
                     if CommandLine.arguments.contains("--uitest") {
                         appDelegate.openUITestWindow(model: model)
                     }
+                    appDelegate.applyMainWindowFrame()
                 }
         }
         .menuBarExtraStyle(.window)
@@ -86,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniPanel.attach(model: model)
         let host = NSHostingView(rootView: PopoverView().environmentObject(model))
         let window = NSWindow(
-            contentRect: NSRect(x: 240, y: 240, width: 360, height: 280),
+            contentRect: NSRect(x: 240, y: 240, width: CGFloat(MainWindowMetrics.width), height: CGFloat(MainWindowMetrics.compactHeight)),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -97,7 +101,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         uiTestWindow = window
         model.showMiniPlayer()
+        applyMainWindowFrame()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applyMainWindowFrame() {
+        let height: Double
+        if model?.mainScheduleOpen == true {
+            height = 320
+        } else if model?.settings.showsVideo == true {
+            height = MainWindowMetrics.videoWindowHeight
+        } else {
+            height = MainWindowMetrics.compactHeight
+        }
+        let size = NSSize(width: CGFloat(MainWindowMetrics.width), height: CGFloat(height))
+        if let uiTestWindow {
+            uiTestWindow.setContentSize(size)
+        }
+        guard let window = NSApp.keyWindow else { return }
+        let id = window.identifier?.rawValue ?? ""
+        if id == "lot-radio-mini" || id == "lot-radio-fullscreen" || window.title == "Mini Player" { return }
+        if window === uiTestWindow { return }
+        if window.frame.height > 0, window.frame.height < 24 { return }
+        let top = window.frame.maxY
+        var frame = window.frame
+        frame.size = size
+        frame.origin.y = top - size.height
+        window.setFrame(frame, display: true)
     }
 
     private weak var model: AppModel?
