@@ -59,6 +59,9 @@ struct LotRadioApp: App {
                     }
                     appDelegate.applyDockIcon(model.settings.showsDockIcon)
                     model.restoreMiniPlayerIfNeeded()
+                    if CommandLine.arguments.contains("--uitest") {
+                        appDelegate.openUITestWindow(model: model)
+                    }
                 }
         }
         .menuBarExtraStyle(.window)
@@ -69,27 +72,33 @@ struct LotRadioApp: App {
             appDelegate.miniPanel.attach(model: model)
             appDelegate.miniPanel.setVisible(visible)
         }
-
-        if CommandLine.arguments.contains("--uitest") {
-            Window("Lot Radio", id: "uitest-main") {
-                PopoverView()
-                    .environmentObject(model)
-                    .onAppear {
-                        model.start()
-                        appDelegate.attach(model: model)
-                        appDelegate.miniPanel.attach(model: model)
-                        model.showMiniPlayer()
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-            }
-            .defaultSize(width: 360, height: 280)
-        }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let miniPanel = MiniPlayerPanelController()
+    private var uiTestWindow: NSWindow?
+
+    func openUITestWindow(model: AppModel) {
+        guard uiTestWindow == nil else { return }
+        attach(model: model)
+        miniPanel.attach(model: model)
+        let host = NSHostingView(rootView: PopoverView().environmentObject(model))
+        let window = NSWindow(
+            contentRect: NSRect(x: 240, y: 240, width: 360, height: 280),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Lot Radio"
+        window.contentView = host
+        window.isReleasedWhenClosed = false
+        window.makeKeyAndOrderFront(nil)
+        uiTestWindow = window
+        model.showMiniPlayer()
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     private weak var model: AppModel?
 

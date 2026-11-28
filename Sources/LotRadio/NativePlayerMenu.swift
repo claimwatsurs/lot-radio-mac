@@ -34,6 +34,7 @@ struct NativeMenuButton: NSViewRepresentable {
         Coordinator(model: model, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
     }
 
+    @MainActor
     final class Coordinator: NSObject {
         var model: AppModel
         var onSchedule: () -> Void
@@ -46,24 +47,30 @@ struct NativeMenuButton: NSViewRepresentable {
             self.onMiniPlayer = onMiniPlayer
         }
 
-        @objc func pop(_ sender: NSButton) {
-            let built = NativeMenuBuilder.menu(model: model, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
-            actions = built.actions
-            let relay = FullScreenPlayerController.shared.escapeRelay
-            relay.menuOpen = true
-            built.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
-            relay.menuOpen = false
-            actions = []
+        @objc nonisolated func pop(_ sender: NSButton) {
+            MainActor.assumeIsolated {
+                let built = NativeMenuBuilder.menu(model: model, onSchedule: onSchedule, onMiniPlayer: onMiniPlayer)
+                actions = built.actions
+                let relay = FullScreenPlayerController.shared.escapeRelay
+                relay.menuOpen = true
+                built.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+                relay.menuOpen = false
+                actions = []
+            }
         }
     }
 }
 
-private final class MenuAction: NSObject {
+@MainActor
+fileprivate final class MenuAction: NSObject {
     let perform: () -> Void
     init(_ perform: @escaping () -> Void) { self.perform = perform }
-    @objc func fire(_ sender: Any?) { perform() }
+    @objc nonisolated func fire(_ sender: Any?) {
+        MainActor.assumeIsolated { perform() }
+    }
 }
 
+@MainActor
 enum NativeMenuBuilder {
     struct Built {
         var menu: NSMenu
